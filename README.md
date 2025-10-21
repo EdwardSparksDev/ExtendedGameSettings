@@ -26,5 +26,4 @@ The plugin adds 3 critical components:
 	Once added to viewport the widget can be toggled on/off using its ToggleMenu function.
         Is is possible to bind events to the widget visibility changes to run them depending on its toggle state.
 
-
 **Version**: Unreal Engine 5.4
