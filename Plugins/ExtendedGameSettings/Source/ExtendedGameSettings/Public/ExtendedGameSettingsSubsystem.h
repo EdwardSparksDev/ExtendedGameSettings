@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Data/EgsAudioTypes.h"
+#include "Data/EgsControlsTypes.h"
 #include "Data/EgsGraphicsTypes.h"
 #include "Data/EgsAccessibilityTypes.h"
 #include "ExtendedGameSettingsSubsystem.generated.h"
@@ -35,7 +36,6 @@ enum class ESettingsTransferMode : uint8
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FApplySettingsNotify);
 
 
-// This subsystem directly stores and applies changes to all available game settings.
 UCLASS()
 class EXTENDEDGAMESETTINGS_API UExtendedGameSettingsSubsystem : public UGameInstanceSubsystem
 {
@@ -43,9 +43,7 @@ class EXTENDEDGAMESETTINGS_API UExtendedGameSettingsSubsystem : public UGameInst
 
 public:
 
-#pragma region Engine
 	virtual void Initialize(FSubsystemCollectionBase &Collection) override;
-#pragma endregion
 
 
 #pragma region Subsystem
@@ -73,6 +71,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings")
 	void DiscardAudioChanges();
 
+	// Restores unapplied controls settings to their applied value.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings")
+	void DiscardControlsChanges();
+
 	// Restores unapplied graphics settings to their applied value.
 	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings")
 	void DiscardGraphicsChanges();
@@ -89,6 +91,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings")
 	void RestoreAudioDefaults();
 
+	// Restores controls default settings values without applying them.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings")
+	void RestoreControlsDefaults();
+
 	// Restores graphics default settings values without applying them.
 	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings")
 	void RestoreGraphicsDefaults();
@@ -100,8 +106,6 @@ public:
 
 
 #pragma region Audio Settings
-
-#pragma region Audio Volumes
 	// Retrieves the current AudioVolume setting value associated to the given ID.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @param AudioVolumeID The ID associated to the requested value.
@@ -118,10 +122,8 @@ public:
 	// Delegate for notifying when an AudioVolume value changes.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Audio Settings|Audio Volumes")
 	FAudioVolumeNotify OnAudioVolumeChanged;
-#pragma endregion
 
 
-#pragma region Mute On Focus Loss
 	// Retrieves the current MuteOnFocusLoss setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored MuteOnFocusLoss value.
@@ -142,12 +144,49 @@ public:
 	FBoolNotify OnMuteOnFocusLossApplied;
 #pragma endregion
 
+
+#pragma region Controls Settings
+	// Retrieves the current MouseHorizontalSensitivity setting value.
+	// WARNING: Returns even unapplied values, which may differ from saved ones.
+	// @return The currently stored MouseHorizontalSensitivity value.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	float GetMouseHorizontalSensitivity() const;
+
+	// Sets a new MouseHorizontalSensitivity without applying it.
+	// @param Value The new MouseHorizontalSensitivity to be set.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	void SetMouseHorizontalSensitivity(float Value);
+
+	// Delegate for notifying when MouseHorizontalSensitivity value changes.
+	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	FFloatNotify OnMouseHorizontalSensitivityChanged;
+
+	// Delegate for notifying when a new MouseHorizontalSensitivity value gets applied.
+	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	FFloatNotify OnMouseHorizontalSensitivityApplied;
+
+	// Retrieves the current MouseVerticalSensitivity setting value.
+	// WARNING: Returns even unapplied values, which may differ from saved ones.
+	// @return The currently stored MouseVerticalSensitivity value.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	float GetMouseVerticalSensitivity() const;
+
+	// Sets a new MouseVerticalSensitivity without applying it.
+	// @param Value The new MouseVerticalSensitivity to be set.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	void SetMouseVerticalSensitivity(float Value);
+
+	// Delegate for notifying when MouseVerticalSensitivity value changes.
+	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	FFloatNotify OnMouseVerticalSensitivityChanged;
+
+	// Delegate for notifying when a new MouseVerticalSensitivity value gets applied.
+	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
+	FFloatNotify OnMouseVerticalSensitivityApplied;
 #pragma endregion
 
 
 #pragma region Graphics Settings
-
-#pragma region Display Mode
 	// Retrieves the current DisplayMode setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored DisplayMode value.
@@ -166,10 +205,8 @@ public:
 	// Delegate for notifying when a new DisplayMode value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Display Mode")
 	FDisplayModeNotify OnDisplayModeApplied;
-#pragma endregion
 
 
-#pragma region Screen Resolution
 	// Retrieves the current ScreenResolution setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored ScreenResolution value.
@@ -191,10 +228,8 @@ public:
 	// Delegate for notifying when a new ScreenResolution value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Screen Resolution")
 	FScreenResolutionNotify OnScreenResolutionApplied;
-#pragma endregion
 
 
-#pragma region VSync
 	// Retrieves the current VSync setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored VSync value.
@@ -213,10 +248,8 @@ public:
 	// Delegate for notifying when a new VSync value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|VSync")
 	FBoolNotify OnVSyncApplied;
-#pragma endregion
 
 
-#pragma region Frame Rate Limit
 	// Retrieves the current FrameRateLimit setting value. 
 	// Returns 0 if no limit is applied.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
@@ -237,10 +270,8 @@ public:
 	// Delegate for notifying when a new FrameRateLimit value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Frame Rate Limit")
 	FIntNotify OnFrameRateLimitApplied;
-#pragma endregion
 
 
-#pragma region Gamma
 	// Retrieves the current Gamma setting value. 
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored Gamma value.
@@ -259,10 +290,8 @@ public:
 	// Delegate for notifying when a new Gamma value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Gamma")
 	FFloatNotify OnGammaApplied;
-#pragma endregion
 
 
-#pragma region Ray Tracing
 	// Retrieves the current RayTracing setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored RayTracing value.
@@ -286,10 +315,8 @@ public:
 	// Delegate for notifying when a new RayTracing value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Ray Tracing")
 	FBoolNotify OnRayTracingApplied;
-#pragma endregion
 
 
-#pragma region Quality Preset
 	// Returns the currently selected QualityPreset index, or -1 if no preset has been selected.
 	// @return The index of the currently stored QualityPreset.
 	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings|Graphics Settings|Quality Preset")
@@ -310,10 +337,8 @@ public:
 	// Delegate for notifying when the selected QualityPreset changes.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Quality Preset")
 	FIntNotify OnQualityPresetChanged;
-#pragma endregion
 
 
-#pragma region View Distance
 	// Retrieves the current ViewDistance setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored ViewDistance value.
@@ -333,10 +358,8 @@ public:
 	// Delegate for notifying when a new ViewDistance value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|View Distance")
 	FViewDistanceNotify OnViewDistanceApplied;
-#pragma endregion
 
 
-#pragma region Anti-Aliasing Quality
 	// Retrieves the current AntiAliasingQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored AntiAliasingQuality value.
@@ -357,10 +380,8 @@ public:
 	// Delegate for notifying when a new AntiAliasingQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Anti-Aliasing Quality")
 	FEngineScalabilityNotify OnAntiAliasingQualityApplied;
-#pragma endregion
 
 
-#pragma region Post Processing Quality
 	// Retrieves the current PostProcessingQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored PostProcessingQuality value.
@@ -381,10 +402,8 @@ public:
 	// Delegate for notifying when a new PostProcessingQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Post Processing Quality")
 	FEngineScalabilityNotify OnPostProcessingQualityApplied;
-#pragma endregion
 
 
-#pragma region Shadows Quality
 	// Retrieves the current ShadowsQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored ShadowsQuality value.
@@ -404,10 +423,8 @@ public:
 	// Delegate for notifying when a new ShadowsQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Shadows Quality")
 	FEngineScalabilityNotify OnShadowsQualityApplied;
-#pragma endregion
 
 
-#pragma region Global Illumination Quality
 	// Retrieves the current GlobalIlluminationQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored GlobalIlluminationQuality value.
@@ -428,10 +445,8 @@ public:
 	// Delegate for notifying when a new GlobalIlluminationQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Global Illumination Quality")
 	FEngineScalabilityNotify OnGlobalIlluminationQualityApplied;
-#pragma endregion
 
 
-#pragma region Reflections Quality
 	// Retrieves the current ReflectionsQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored ReflectionsQuality value.
@@ -452,10 +467,8 @@ public:
 	// Delegate for notifying when a new ReflectionsQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Reflections Quality")
 	FEngineScalabilityNotify OnReflectionsQualityApplied;
-#pragma endregion
 
 
-#pragma region Textures Quality
 	// Retrieves the current TexturesQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored TexturesQuality value.
@@ -475,10 +488,8 @@ public:
 	// Delegate for notifying when a new TexturesQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Textures Quality")
 	FEngineScalabilityNotify OnTexturesQualityApplied;
-#pragma endregion
 
 
-#pragma region Effects Quality
 	// Retrieves the current EffectsQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored EffectsQuality value.
@@ -498,10 +509,8 @@ public:
 	// Delegate for notifying when a new EffectsQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Effects Quality")
 	FEngineScalabilityNotify OnEffectsQualityApplied;
-#pragma endregion
 
 
-#pragma region Foliage Quality
 	// Retrieves the current FoliageQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored FoliageQuality value.
@@ -521,10 +530,8 @@ public:
 	// Delegate for notifying when a new FoliageQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Foliage Quality")
 	FEngineScalabilityNotify OnFoliageQualityApplied;
-#pragma endregion
 
 
-#pragma region Shading Quality
 	// Retrieves the current ShadingQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored ShadingQuality value.
@@ -544,10 +551,8 @@ public:
 	// Delegate for notifying when a new ShadingQuality value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Graphics Settings|Shading Quality")
 	FEngineScalabilityNotify OnShadingQualityApplied;
-#pragma endregion
 
 
-#pragma region Landscape Quality
 	// Retrieves the current LandscapeQuality setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored LandscapeQuality value.
@@ -569,12 +574,8 @@ public:
 	FEngineScalabilityNotify OnLandscapeQualityApplied;
 #pragma endregion
 
-#pragma endregion
-
 
 #pragma region Accessibility Settings
-
-#pragma region Color Blind Mode
 	// Retrieves the current ColorBlindMode setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored ColorBlindMode value.
@@ -593,10 +594,8 @@ public:
 	// Delegate for notifying when a new ColorBlindMode value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Accessibility Settings|Color Blind Mode")
 	FColorBlindModeNotify OnColorBlindModeApplied;
-#pragma endregion
 
 
-#pragma region Color Blind Strength
 	// Retrieves the current ColorBlindStrength setting value.
 	// WARNING: Returns even unapplied values, which may differ from saved ones.
 	// @return The currently stored ColorBlindStrength value.
@@ -615,8 +614,6 @@ public:
 	// Delegate for notifying when a new ColorBlindStrength value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Accessibility Settings|Color Blind Strength")
 	FIntNotify OnColorBlindStrengthApplied;
-#pragma endregion
-
 #pragma endregion
 
 
@@ -639,6 +636,7 @@ protected:
 
 	// Settings holder structs.
 	FEgsAudioSettings CurrentAudioSettings;
+	FEgsControlsSettings CurrentControlsSettings;
 	FEgsGraphicsSettings CurrentGraphicsSettings;
 	FEgsAccessibilitySettings CurrentAccessibilitySettings;
 
@@ -669,37 +667,37 @@ protected:
 
 
 #pragma region Audio Settings
-
-#pragma region Audio Volumes
 	void InitializeAudioVolumes();
 
 	void InitializeAudioVolumesSoundMix();
 
 	UFUNCTION()
 	void ApplyAudioVolumes();
-#pragma endregion
 
 
-#pragma region Mute On Focus Loss
 	UFUNCTION()
 	void ApplyMuteOnFocusLoss();
 #pragma endregion
 
+
+#pragma region Controls Settings
+	UFUNCTION()
+	void ApplyMouseHorizontalSensitivity();
+
+
+	UFUNCTION()
+	void ApplyMouseVerticalSensitivity();
 #pragma endregion
 
 
 #pragma region Graphics Settings
-
-#pragma region Display Mode
 	UFUNCTION()
 	void ApplyDisplayMode();
 
 	UFUNCTION()
 	void NotifyApplyDisplayMode();
-#pragma endregion
 
 
-#pragma region Screen Resolution
 	void InitializeScreenResolution();
 
 	UFUNCTION()
@@ -707,158 +705,118 @@ protected:
 
 	UFUNCTION()
 	void NotifyApplyScreenResolution();
-#pragma endregion
 
 
-#pragma region VSync
 	UFUNCTION()
 	void ApplyVSync();
 
 	UFUNCTION()
 	void NotifyApplyVSync();
-#pragma endregion
 
 
-#pragma region Frame Rate Limit
 	UFUNCTION()
 	void ApplyFrameRateLimit();
 
 	UFUNCTION()
 	void NotifyApplyFrameRateLimit();
-#pragma endregion
 
 
-#pragma region Gamma
 	void InitializeGamma();
 
 	UFUNCTION()
 	void ApplyGamma();
-#pragma endregion
 
 
-#pragma region Ray Tracing
 	UFUNCTION()
 	void ApplyRayTracing();
-#pragma endregion
 
 
-#pragma region Quality Preset
 	bool IsValidQualityPresetIndex(int Index) const;
 
 	void UpdateSelectedQualityPreset(bool bSendNotify = true);
-#pragma endregion
 
 
-#pragma region View Distance
 	UFUNCTION()
 	void ApplyViewDistance();
 
 	UFUNCTION()
 	void NotifyApplyViewDistance();
-#pragma endregion
 
 
-#pragma region Anti-Aliasing Quality
 	UFUNCTION()
 	void ApplyAntiAliasingQuality();
 
 	UFUNCTION()
 	void NotifyApplyAntiAliasingQuality();
-#pragma endregion
 
 
-#pragma region Post Processing Quality
 	UFUNCTION()
 	void ApplyPostProcessingQuality();
 
 	UFUNCTION()
 	void NotifyApplyPostProcessingQuality();
-#pragma endregion
 
 
-#pragma region Shadows Quality
 	UFUNCTION()
 	void ApplyShadowsQuality();
 
 	UFUNCTION()
 	void NotifyApplyShadowsQuality();
-#pragma endregion
 
 
-#pragma region Global Illumination Quality
 	UFUNCTION()
 	void ApplyGlobalIlluminationQuality();
 
 	UFUNCTION()
 	void NotifyApplyGlobalIlluminationQuality();
-#pragma endregion
 
 
-#pragma region Reflections Quality
 	UFUNCTION()
 	void ApplyReflectionsQuality();
 
 	UFUNCTION()
 	void NotifyApplyReflectionsQuality();
-#pragma endregion
 
 
-#pragma region Textures Quality
 	UFUNCTION()
 	void ApplyTexturesQuality();
 
 	UFUNCTION()
 	void NotifyApplyTexturesQuality();
-#pragma endregion
 
 
-#pragma region Effects Quality
 	UFUNCTION()
 	void ApplyEffectsQuality();
 
 	UFUNCTION()
 	void NotifyApplyEffectsQuality();
-#pragma endregion
 
 
-#pragma region Foliage Quality
 	UFUNCTION()
 	void ApplyFoliageQuality();
 
 	UFUNCTION()
 	void NotifyApplyFoliageQuality();
-#pragma endregion
 
 
-#pragma region Shading Quality
 	UFUNCTION()
 	void ApplyShadingQuality();
 
 	UFUNCTION()
 	void NotifyApplyShadingQuality();
-#pragma endregion
 
 
-#pragma region Landscape Quality
 	UFUNCTION()
 	void ApplyLandscapeQuality();
 #pragma endregion
 
-#pragma endregion
-
 
 #pragma region Accessibility Settings
-
-#pragma region Color Blind Mode
 	UFUNCTION()
 	void ApplyColorBlindMode();
-#pragma endregion
 
 
-#pragma region Color Blind Strength
 	UFUNCTION()
 	void ApplyColorBlindStrength();
-#pragma endregion
-
 #pragma endregion
 };

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
 #include "Data/EgsAudioTypes.h"
+#include "Data/EgsControlsTypes.h"
 #include "Data/EgsGraphicsTypes.h"
 #include "Data/EgsAccessibilityTypes.h"
 #include "EgsSaveData.generated.h"
@@ -20,6 +21,9 @@ public:
 
 	UPROPERTY(BlueprintReadWrite, Category = "Audio Settings")
 	FEgsAudioSettings AudioSettings;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Controls Settings")
+	FEgsControlsSettings ControlsSettings;
 
 	UPROPERTY(BlueprintReadWrite, Category = "Graphics Settings")
 	FEgsGraphicsSettings GraphicsSettings;

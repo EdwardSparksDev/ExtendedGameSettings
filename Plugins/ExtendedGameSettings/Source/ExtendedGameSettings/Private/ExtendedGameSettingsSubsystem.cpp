@@ -46,28 +46,19 @@
 #pragma endregion
 
 
-#pragma region Variables
 const FString UExtendedGameSettingsSubsystem::SaveSlotName = TEXT("EgsSettings");
 const FString UExtendedGameSettingsSubsystem::ControlPanelPath = TEXT("/ExtendedGameSettings/Data/DA_EgsControlPanel.DA_EgsControlPanel");
-#pragma endregion
 
 
-#pragma region Engine
 void UExtendedGameSettingsSubsystem::Initialize(FSubsystemCollectionBase &Collection)
 {
 	Super::Initialize(Collection);
 
 	InitializeSettings();
 }
-#pragma endregion
 
 
 #pragma region Subsystem
-
-#pragma region Initialization
-/// <summary>
-/// Loads game settings and forcefully applies them for the first time.
-/// </summary>
 void UExtendedGameSettingsSubsystem::InitializeSettings()
 {
 	InitializeSubsystem();
@@ -92,9 +83,6 @@ void UExtendedGameSettingsSubsystem::InitializeSettings()
 }
 
 
-/// <summary>
-/// Initializes subsystem by loading SaveData and the ControlPanel.
-/// </summary>
 void UExtendedGameSettingsSubsystem::InitializeSubsystem()
 {
 	// Retrieve SaveData.
@@ -116,11 +104,6 @@ void UExtendedGameSettingsSubsystem::InitializeSubsystem()
 }
 
 
-/// <summary>
-/// This function is called one frame after the initialization of the subsystem. 
-/// It provides an opportunity to perform any post-initialization tasks that should occur
-/// after all other initialization steps have been completed.
-/// </summary>
 void UExtendedGameSettingsSubsystem::PostInitializeSettings()
 {
 	if (!IsSubsystemInitialized())
@@ -136,9 +119,6 @@ void UExtendedGameSettingsSubsystem::PostInitializeSettings()
 }
 
 
-/// <summary>
-/// Loads game settings from disk. If the save data is invalid, a new default instance is created and saved.
-/// </summary>
 void UExtendedGameSettingsSubsystem::LoadSettingsFromDisk()
 {
 	SaveData = Cast<UEgsSaveData>(UGameplayStatics::LoadGameFromSlot(SaveSlotName, SaveSlotIndex));
@@ -158,10 +138,6 @@ void UExtendedGameSettingsSubsystem::LoadSettingsFromDisk()
 }
 
 
-/// <summary>
-/// Creates a new instance of game settings save data and writes it to disk. 
-/// Handles errors that occur during the creation or saving process.
-/// </summary>
 void UExtendedGameSettingsSubsystem::CreateAndSaveNewSettingsData()
 {
 	USaveGame *SaveGame = UGameplayStatics::CreateSaveGameObject(UEgsSaveData::StaticClass());
@@ -182,10 +158,6 @@ void UExtendedGameSettingsSubsystem::CreateAndSaveNewSettingsData()
 }
 
 
-/// <summary>
-/// Saves the current game settings save data to disk. 
-/// Logs an error if the save operation fails or if the save data is invalid.
-/// </summary>
 void UExtendedGameSettingsSubsystem::SaveSettingsToDisk()
 {
 	if (SaveData)
@@ -208,11 +180,6 @@ void UExtendedGameSettingsSubsystem::SaveSettingsToDisk()
 }
 
 
-/// <summary>
-/// Validates the loaded save data and transfers game settings from the save data to the subsystem (or the other way around).
-/// Logs an error if the save data is invalid.
-/// </summary>
-/// <param name="TransferMode">Specifies the direction of settings transfer: SaveToSubsystem or SubsystemToSave.</param>
 void UExtendedGameSettingsSubsystem::ValidateAndTransferSettings(ESettingsTransferMode TransferMode)
 {
 	if (!IsSubsystemInitialized())
@@ -250,11 +217,6 @@ void UExtendedGameSettingsSubsystem::ValidateAndTransferSettings(ESettingsTransf
 }
 
 
-/// <summary>
-/// Checks whether the SaveData object is valid (non-null).
-/// Logs a warning if SaveData is invalid.
-/// </summary>
-/// <returns>True if SaveData is valid, otherwise false.</returns>
 bool UExtendedGameSettingsSubsystem::IsSubsystemInitialized() const
 {
 	if (!SaveData)
@@ -277,11 +239,6 @@ bool UExtendedGameSettingsSubsystem::IsSubsystemInitialized() const
 }
 
 
-/// <summary>
-/// Handles errors that occur during save data operations by logging error details.
-/// This function only logs errors in non-shipping builds.
-/// </summary>
-/// <param name="ErrorCode">The specific error code representing the type of error encountered.</param>
 void UExtendedGameSettingsSubsystem::HandleSaveError(ESaveError ErrorCode)
 {
 #if !UE_BUILD_SHIPPING
@@ -313,24 +270,14 @@ void UExtendedGameSettingsSubsystem::HandleSaveError(ESaveError ErrorCode)
 
 #endif
 }
-#pragma endregion
 
 
-#pragma region Core Functions
-/// <summary>
-/// Returns the pointer to the EGSControlPanel.
-/// </summary>
 UEgsControlPanel *UExtendedGameSettingsSubsystem::GetControlPanel() const
 {
 	return ControlPanel;
 }
 
 
-/// <summary>
-/// Applies all unapplied settings. Optionally auto-saves settings to disk or forcefully applies them.
-/// </summary>
-/// <param name="bAutoSave">Whether to automatically save settings to disk after applying them.</param>
-/// <param name="bForceApply">If true, forces the application of settings even if there are no unapplied settings.</param>
 void UExtendedGameSettingsSubsystem::ApplySettings(bool bAutoSave, bool bForceApply)
 {
 	if (!IsSubsystemInitialized())
@@ -377,13 +324,14 @@ void UExtendedGameSettingsSubsystem::ApplySettings(bool bAutoSave, bool bForceAp
 }
 
 
-/// <summary>
-/// Forcefully applies each setting by calling its Apply function.
-/// </summary>
 void UExtendedGameSettingsSubsystem::ForceApplySettings()
 {
 	// Audio Settings.
 	ApplyMuteOnFocusLoss();
+
+	// Controls Settings.
+	ApplyMouseHorizontalSensitivity();
+	ApplyMouseVerticalSensitivity();
 
 	// Graphics Settings.
 	ApplyDisplayMode();
@@ -412,22 +360,16 @@ void UExtendedGameSettingsSubsystem::ForceApplySettings()
 }
 
 
-/// <summary>
-/// Checks if there are any unapplied settings by inspecting the OnApplySettings.
-/// </summary>
-/// <returns>True if there are unapplied settings, false otherwise.</returns>
 bool UExtendedGameSettingsSubsystem::HasUnappliedSettings() const
 {
 	return OnApplySettings.IsBound();
 }
 
 
-/// <summary>
-/// Restores unapplied settings to their applied value.
-/// </summary>
 void UExtendedGameSettingsSubsystem::DiscardChanges()
 {
 	DiscardAudioChanges();
+	DiscardControlsChanges();
 	DiscardGraphicsChanges();
 	DiscardAccessibilityChanges();
 
@@ -437,9 +379,6 @@ void UExtendedGameSettingsSubsystem::DiscardChanges()
 }
 
 
-/// <summary>
-/// Restores unapplied audio settings to their applied value.
-/// </summary>
 void UExtendedGameSettingsSubsystem::DiscardAudioChanges()
 {
 	// Discard AudioVolumes by reloading all previous values from save.
@@ -457,9 +396,17 @@ void UExtendedGameSettingsSubsystem::DiscardAudioChanges()
 }
 
 
-/// <summary>
-/// Restores unapplied graphics settings to their applied value.
-/// </summary>
+void UExtendedGameSettingsSubsystem::DiscardControlsChanges()
+{
+	SetMouseHorizontalSensitivity(SaveData->ControlsSettings.MouseHorizontalSensitivity);
+	SetMouseVerticalSensitivity(SaveData->ControlsSettings.MouseVerticalSensitivity);
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("All controls settings changes have been discarded."));
+#endif
+}
+
+
 void UExtendedGameSettingsSubsystem::DiscardGraphicsChanges()
 {
 	SetDisplayMode(SaveData->GraphicsSettings.DisplayMode);
@@ -488,9 +435,6 @@ void UExtendedGameSettingsSubsystem::DiscardGraphicsChanges()
 }
 
 
-/// <summary>
-/// Restores unapplied graphics settings to their applied value.
-/// </summary>
 void UExtendedGameSettingsSubsystem::DiscardAccessibilityChanges()
 {
 	SetColorBlindMode(SaveData->AccessibilitySettings.ColorBlindMode);
@@ -502,20 +446,15 @@ void UExtendedGameSettingsSubsystem::DiscardAccessibilityChanges()
 }
 
 
-/// <summary>
-/// Restores all default settings values without applying them.
-/// </summary>
 void UExtendedGameSettingsSubsystem::RestoreDefaults()
 {
 	RestoreAudioDefaults();
+	RestoreControlsDefaults();
 	RestoreGraphicsDefaults();
 	RestoreAccessibilityDefaults();
 }
 
 
-/// <summary>
-/// Restores audio default settings values without applying them.
-/// </summary>
 void UExtendedGameSettingsSubsystem::RestoreAudioDefaults()
 {
 	if (!ControlPanel)
@@ -544,9 +483,19 @@ void UExtendedGameSettingsSubsystem::RestoreAudioDefaults()
 }
 
 
-/// <summary>
-/// Restores graphics default settings values without applying them.
-/// </summary>
+void UExtendedGameSettingsSubsystem::RestoreControlsDefaults()
+{
+	FEgsControlsSettings DefaultControlsSettings;
+
+	SetMouseHorizontalSensitivity(DefaultControlsSettings.MouseHorizontalSensitivity);
+	SetMouseVerticalSensitivity(DefaultControlsSettings.MouseVerticalSensitivity);
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("Restored controls defaults."));
+#endif
+}
+
+
 void UExtendedGameSettingsSubsystem::RestoreGraphicsDefaults()
 {
 	FEgsGraphicsSettings DefaultGraphicsSettings;
@@ -580,9 +529,6 @@ void UExtendedGameSettingsSubsystem::RestoreGraphicsDefaults()
 }
 
 
-/// <summary>
-/// Restores accessibility default settings values without applying them.
-/// </summary>
 void UExtendedGameSettingsSubsystem::RestoreAccessibilityDefaults()
 {
 	FEgsAccessibilitySettings DefaultAccessibilitySettings;
@@ -596,15 +542,8 @@ void UExtendedGameSettingsSubsystem::RestoreAccessibilityDefaults()
 }
 #pragma endregion
 
-#pragma endregion
-
 
 #pragma region Audio Settings
-
-#pragma region Audio Volumes
-/// <summary>
-/// Initializes AudioVolumes by loading the ones stored on disk and comparing them with the ones in the ControlPanel.
-/// </summary>
 void UExtendedGameSettingsSubsystem::InitializeAudioVolumes()
 {
 	// The sole caller of this function (ValidateAndTransferSettings()) already has all necessary subsystem initialization checks.
@@ -643,9 +582,6 @@ void UExtendedGameSettingsSubsystem::InitializeAudioVolumes()
 }
 
 
-/// <summary>
-/// Initializes the AudioVolumesSoundMix by pushing it and applying all the AudioVolumes SoundClasses overrides to it.
-/// </summary>
 void UExtendedGameSettingsSubsystem::InitializeAudioVolumesSoundMix()
 {
 	USoundMix *AudioVolumesSoundMix = ControlPanel->AudioVolumesSoundMix;
@@ -668,12 +604,6 @@ void UExtendedGameSettingsSubsystem::InitializeAudioVolumesSoundMix()
 }
 
 
-/// <summary>
-/// Retrieves the current specified AudioVolume value associated to the given ID.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <param name = "AudioVolumeID">The ID associated to the requested value.</param>
-/// <returns>The specified AudioVolume current volume. Returns -1 if the ID doesn't exist.</returns>
 float UExtendedGameSettingsSubsystem::GetAudioVolume(FName AudioVolumeID) const
 {
 #if !UE_BUILD_SHIPPING
@@ -685,12 +615,6 @@ float UExtendedGameSettingsSubsystem::GetAudioVolume(FName AudioVolumeID) const
 }
 
 
-/// <summary>
-/// Sets a new AudioVolume value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// By setting the volume, the changes immediately take place, but are not fully applied (you can still discard them).
-/// </summary>
-/// <param name="AudioVolumeID">The ID associated to the value to be modified.</param>
-/// <param name="Value">The new volume to be set.</param>
 void UExtendedGameSettingsSubsystem::SetAudioVolume(FName AudioVolumeID, float Value)
 {
 	if (!IsSubsystemInitialized())
@@ -744,12 +668,6 @@ void UExtendedGameSettingsSubsystem::SetAudioVolume(FName AudioVolumeID, float V
 }
 
 
-/// <summary>
-/// AudioVolumes don't get applied, but only changed, and this function is only required by the OnApplySettings delegate to track 
-/// if any of the AudioVolumes have unapplied changes to discard them if needed.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyAudioVolumes()
 {
 	// Don't apply AudioVolumes if setting is disabled.
@@ -762,15 +680,8 @@ void UExtendedGameSettingsSubsystem::ApplyAudioVolumes()
 	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying AudioVolumes..."));
 #endif
 }
-#pragma endregion
 
 
-#pragma region Mute On Focus Loss
-/// <summary>
-/// Retrieves the current MuteOnFocusLoss setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored MuteOnFocusLoss value.</returns>
 bool UExtendedGameSettingsSubsystem::GetMuteOnFocusLoss() const
 {
 #if !UE_BUILD_SHIPPING
@@ -781,10 +692,6 @@ bool UExtendedGameSettingsSubsystem::GetMuteOnFocusLoss() const
 }
 
 
-/// <summary>
-/// Sets a new MuteOnFocusLoss value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="bEnable">Whether to enable or disable MuteOnFocusLoss.</param>
 void UExtendedGameSettingsSubsystem::SetMuteOnFocusLoss(bool bEnable)
 {
 	if (!IsSubsystemInitialized())
@@ -824,11 +731,6 @@ void UExtendedGameSettingsSubsystem::SetMuteOnFocusLoss(bool bEnable)
 }
 
 
-/// <summary>
-/// Enables/disables MuteOnFocusLoss in the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyMuteOnFocusLoss()
 {
 	// Don't apply DisplayMuteOnFocusLoss if setting is disabled.
@@ -848,17 +750,142 @@ void UExtendedGameSettingsSubsystem::ApplyMuteOnFocusLoss()
 }
 #pragma endregion
 
+
+#pragma region Controls Settings
+float UExtendedGameSettingsSubsystem::GetMouseHorizontalSensitivity() const
+{
+#if !UE_BUILD_SHIPPING
+	DEBUG_GETTER_WARNINGS("GetMouseHorizontalSensitivity()", ControlPanel->bMouseHorizontalSensitivity);
+#endif
+
+	return CurrentControlsSettings.MouseHorizontalSensitivity;
+}
+
+
+void UExtendedGameSettingsSubsystem::SetMouseHorizontalSensitivity(float Value)
+{
+	if (!IsSubsystemInitialized())
+	{
+		return;
+	}
+
+	// Don't set MouseHorizontalSensitivity if setting is disabled.
+	if (!ControlPanel->bMouseHorizontalSensitivity)
+	{
+		return;
+	}
+
+	// Avoid setting a value already set.
+	if (CurrentControlsSettings.MouseHorizontalSensitivity == Value)
+	{
+		return;
+	}
+
+	// Update the CurrentControlsSettings and send the notify.
+	CurrentControlsSettings.MouseHorizontalSensitivity = Value;
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set MouseHorizontalSensitivity: %f."), Value);
+#endif
+
+	OnMouseHorizontalSensitivityChanged.Broadcast(Value);
+
+	// Update ApplyMouseHorizontalSensitivity() function binding to the OnApplySettings delegate.
+	bool bSubscribe = CurrentControlsSettings.MouseHorizontalSensitivity != SaveData->ControlsSettings.MouseHorizontalSensitivity;
+	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyMouseHorizontalSensitivity, bSubscribe);
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyMouseHorizontalSensitivity() %s the OnApplySettings."),
+		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
+#endif
+}
+
+
+void UExtendedGameSettingsSubsystem::ApplyMouseHorizontalSensitivity()
+{
+	// Don't apply MouseHorizontalSensitivity if setting is disabled.
+	if (!ControlPanel->bMouseHorizontalSensitivity)
+	{
+		return;
+	}
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying MouseHorizontalSensitivity: %f..."), CurrentControlsSettings.MouseHorizontalSensitivity);
+#endif
+
+	// Notify OnMouseHorizontalSensitivityApplied.
+	OnMouseHorizontalSensitivityApplied.Broadcast(CurrentControlsSettings.MouseHorizontalSensitivity);
+}
+
+
+float UExtendedGameSettingsSubsystem::GetMouseVerticalSensitivity() const
+{
+#if !UE_BUILD_SHIPPING
+	DEBUG_GETTER_WARNINGS("GetMouseVerticalSensitivity()", ControlPanel->bMouseVerticalSensitivity);
+#endif
+
+	return CurrentControlsSettings.MouseVerticalSensitivity;
+}
+
+
+void UExtendedGameSettingsSubsystem::SetMouseVerticalSensitivity(float Value)
+{
+	if (!IsSubsystemInitialized())
+	{
+		return;
+	}
+
+	// Don't set MouseVerticalSensitivity if setting is disabled.
+	if (!ControlPanel->bMouseVerticalSensitivity)
+	{
+		return;
+	}
+
+	// Avoid setting a value already set.
+	if (CurrentControlsSettings.MouseVerticalSensitivity == Value)
+	{
+		return;
+	}
+
+	// Update the CurrentControlsSettings and send the notify.
+	CurrentControlsSettings.MouseVerticalSensitivity = Value;
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set MouseVerticalSensitivity: %f."), Value);
+#endif
+
+	OnMouseVerticalSensitivityChanged.Broadcast(Value);
+
+	// Update ApplyMouseVerticalSensitivity() function binding to the OnApplySettings delegate.
+	bool bSubscribe = CurrentControlsSettings.MouseVerticalSensitivity != SaveData->ControlsSettings.MouseVerticalSensitivity;
+	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyMouseVerticalSensitivity, bSubscribe);
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyMouseVerticalSensitivity() %s the OnApplySettings."),
+		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
+#endif
+}
+
+
+void UExtendedGameSettingsSubsystem::ApplyMouseVerticalSensitivity()
+{
+	// Don't apply MouseVerticalSensitivity if setting is disabled.
+	if (!ControlPanel->bMouseVerticalSensitivity)
+	{
+		return;
+	}
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying MouseVerticalSensitivity: %f..."), CurrentControlsSettings.MouseVerticalSensitivity);
+#endif
+
+	// Notify OnMouseVerticalSensitivityApplied.
+	OnMouseVerticalSensitivityApplied.Broadcast(CurrentControlsSettings.MouseVerticalSensitivity);
+}
 #pragma endregion
 
 
 #pragma region Graphics Settings
-
-#pragma region Display Mode
-/// <summary>
-/// Retrieves the current DisplayMode setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The current stored DisplayMode value.</returns>
 EDisplayMode UExtendedGameSettingsSubsystem::GetDisplayMode() const
 {
 #if !UE_BUILD_SHIPPING
@@ -869,10 +896,6 @@ EDisplayMode UExtendedGameSettingsSubsystem::GetDisplayMode() const
 }
 
 
-/// <summary>
-/// Sets a new DisplayMode value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewDisplayMode">The new DisplayMode value to set.</param>
 void UExtendedGameSettingsSubsystem::SetDisplayMode(EDisplayMode NewDisplayMode)
 {
 	if (!IsSubsystemInitialized())
@@ -918,11 +941,6 @@ void UExtendedGameSettingsSubsystem::SetDisplayMode(EDisplayMode NewDisplayMode)
 }
 
 
-/// <summary>
-/// Applies current DisplayMode to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyDisplayMode()
 {
 	// Don't apply DisplayMode if setting is disabled.
@@ -959,23 +977,12 @@ void UExtendedGameSettingsSubsystem::ApplyDisplayMode()
 }
 
 
-/// <summary>
-/// Broadcast the OnDisplayModeApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyDisplayMode()
 {
 	OnDisplayModeApplied.Broadcast(CurrentGraphicsSettings.DisplayMode);
 }
-#pragma endregion
 
 
-#pragma region Screen Resolution
-/// <summary>
-/// Initializes the selected ScreenResolution for the game.
-/// This function checks if the saved ScreenResolution is supported. If it is unsupported or invalid, 
-/// the resolution is reset to the system's desktop resolution.
-/// </summary>
 void UExtendedGameSettingsSubsystem::InitializeScreenResolution()
 {
 	// The sole caller of this function (ValidateAndTransferSettings()) already has all necessary subsystem initialization checks.
@@ -1001,11 +1008,6 @@ void UExtendedGameSettingsSubsystem::InitializeScreenResolution()
 }
 
 
-/// <summary>
-/// Retrieves the current ScreenResolution setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored ScreenResolution value.</returns>
 FIntPoint UExtendedGameSettingsSubsystem::GetScreenResolution() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1016,11 +1018,6 @@ FIntPoint UExtendedGameSettingsSubsystem::GetScreenResolution() const
 }
 
 
-/// <summary>
-/// Sets a new ScreenResolution value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// WARNING: ScreenResolution can't be changed while DisplayMode is in BorderlessWindow mode.
-/// </summary>
-/// <param name="NewScreenResolution">The new ScreenResolution value to set.</param>
 bool UExtendedGameSettingsSubsystem::SetScreenResolution(FIntPoint NewScreenResolution)
 {
 	if (!IsSubsystemInitialized())
@@ -1079,11 +1076,6 @@ bool UExtendedGameSettingsSubsystem::SetScreenResolution(FIntPoint NewScreenReso
 }
 
 
-/// <summary>
-/// Applies current ScreenResolution to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyScreenResolution()
 {
 	// Don't apply ScreenResolution if setting is disabled.
@@ -1106,23 +1098,12 @@ void UExtendedGameSettingsSubsystem::ApplyScreenResolution()
 }
 
 
-/// <summary>
-/// Broadcast the OnScreenResolutionApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyScreenResolution()
 {
 	OnScreenResolutionApplied.Broadcast(CurrentGraphicsSettings.ScreenResolution.X, CurrentGraphicsSettings.ScreenResolution.Y);
 }
-#pragma endregion
 
 
-#pragma region VSync
-/// <summary>
-/// Retrieves the current VSync setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored VSync value.</returns>
 bool UExtendedGameSettingsSubsystem::GetVSync() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1133,10 +1114,6 @@ bool UExtendedGameSettingsSubsystem::GetVSync() const
 }
 
 
-/// <summary>
-/// Sets a new VSync value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="bEnable">Whether to enable or disable VSync.</param>
 void UExtendedGameSettingsSubsystem::SetVSync(bool bEnable)
 {
 	if (!IsSubsystemInitialized())
@@ -1176,11 +1153,6 @@ void UExtendedGameSettingsSubsystem::SetVSync(bool bEnable)
 }
 
 
-/// <summary>
-/// Enables/disables VSync in the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyVSync()
 {
 	// Don't apply VSync if setting is disabled.
@@ -1202,23 +1174,12 @@ void UExtendedGameSettingsSubsystem::ApplyVSync()
 }
 
 
-/// <summary>
-/// Broadcast the OnVSyncApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyVSync()
 {
 	OnVSyncApplied.Broadcast(CurrentGraphicsSettings.bVSync);
 }
-#pragma endregion
 
 
-#pragma region Frame Rate Limit
-/// <summary>
-/// Retrieves the current FrameRateLimit setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored FrameRateLimit value.</returns>
 int UExtendedGameSettingsSubsystem::GetFrameRateLimit() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1229,10 +1190,6 @@ int UExtendedGameSettingsSubsystem::GetFrameRateLimit() const
 }
 
 
-/// <summary>
-/// Sets a new FrameRateLimit value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewFrameRateLimit">The new FrameRateLimit value to set.</param>
 void UExtendedGameSettingsSubsystem::SetFrameRateLimit(int NewFrameRateLimit)
 {
 	if (!IsSubsystemInitialized())
@@ -1272,11 +1229,6 @@ void UExtendedGameSettingsSubsystem::SetFrameRateLimit(int NewFrameRateLimit)
 }
 
 
-/// <summary>
-/// Applies current FrameRateLimit to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyFrameRateLimit()
 {
 	// Don't apply FrameRateLimit if setting is disabled.
@@ -1298,21 +1250,12 @@ void UExtendedGameSettingsSubsystem::ApplyFrameRateLimit()
 }
 
 
-/// <summary>
-/// Broadcast the OnFrameRateLimitApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyFrameRateLimit()
 {
 	OnFrameRateLimitApplied.Broadcast(CurrentGraphicsSettings.FrameRateLimit);
 }
-#pragma endregion
 
 
-#pragma region Gamma
-/// <summary>
-/// Initializes Gamma by initialy applying its saved value without triggering settings changes/notifies.
-/// </summary>
 void UExtendedGameSettingsSubsystem::InitializeGamma()
 {
 	// The sole caller of this function (ValidateAndTransferSettings()) already has all necessary subsystem initialization checks.
@@ -1329,11 +1272,6 @@ void UExtendedGameSettingsSubsystem::InitializeGamma()
 }
 
 
-/// <summary>
-/// Retrieves the current Gamma setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored Gamma value.</returns>
 float UExtendedGameSettingsSubsystem::GetGamma() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1344,10 +1282,6 @@ float UExtendedGameSettingsSubsystem::GetGamma() const
 }
 
 
-/// <summary>
-/// Sets a new Gamma value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="Value">The new Gamma value to set.</param>
 void UExtendedGameSettingsSubsystem::SetGamma(float Value)
 {
 	if (!IsSubsystemInitialized())
@@ -1391,11 +1325,6 @@ void UExtendedGameSettingsSubsystem::SetGamma(float Value)
 }
 
 
-/// <summary>
-/// Gamma values get immediately applied in the SetGamma() function. This function is simply needed by the subsystem to detect unapplied changes.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyGamma()
 {
 	// Don't apply Gamma if setting is disabled.
@@ -1407,16 +1336,12 @@ void UExtendedGameSettingsSubsystem::ApplyGamma()
 #if !UE_BUILD_SHIPPING
 	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying Gamma: %f..."), CurrentGraphicsSettings.Gamma);
 #endif
+
+	// Notify OnGammeApplied.
+	OnGammaApplied.Broadcast(CurrentGraphicsSettings.Gamma);
 }
-#pragma endregion
 
 
-#pragma region Ray Tracing
-/// <summary>
-/// Retrieves the current RayTracing setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored RayTracing value.</returns>
 bool UExtendedGameSettingsSubsystem::GetRayTracing() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1427,10 +1352,6 @@ bool UExtendedGameSettingsSubsystem::GetRayTracing() const
 }
 
 
-/// <summary>
-/// Sets a new RayTracing value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="bEnable">Whether to enable or disable RayTracing.</param>
 void UExtendedGameSettingsSubsystem::SetRayTracing(bool bEnable)
 {
 	if (!IsSubsystemInitialized())
@@ -1470,21 +1391,12 @@ void UExtendedGameSettingsSubsystem::SetRayTracing(bool bEnable)
 }
 
 
-/// <summary>
-/// Returns whether or not RayTracing is supported by the system.
-/// </summary>
-/// <returns>True if RayTracing is supported by the system. False otherwise.</returns>
 bool UExtendedGameSettingsSubsystem::IsRayTracingSupported() const
 {
 	return GRHISupportsRayTracing;
 }
 
 
-/// <summary>
-/// Enables/disables RayTracing in the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyRayTracing()
 {
 	// Don't apply RayTracing if setting is disabled or unsupported.
@@ -1519,16 +1431,8 @@ void UExtendedGameSettingsSubsystem::ApplyRayTracing()
 	}
 #endif
 }
-#pragma endregion
 
 
-#pragma region Quality Preset
-/// <summary>
-/// Determines whether the specified index is a valid QualityPreset index.
-/// Ensures the ControlPanel is not null and verifies if the index exists within the available QualityPresets.
-/// </summary>
-/// <param name="Index">The index of the QualityPreset to validate.</param>
-/// <returns>True if the index is valid; false otherwhise.</returns>
 bool UExtendedGameSettingsSubsystem::IsValidQualityPresetIndex(int Index) const
 {
 	if (!ControlPanel)
@@ -1544,11 +1448,6 @@ bool UExtendedGameSettingsSubsystem::IsValidQualityPresetIndex(int Index) const
 }
 
 
-/// <summary>
-/// Tries to retrieve the currently active QualityPreset index.
-/// Validates the index before returning it. If the index is invalid, returns -1.
-/// </summary>
-/// <returns>The index of the current QualityPreset. If no preset has been selected or is invalid it returns -1.</returns>
 int UExtendedGameSettingsSubsystem::GetQualityPreset() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1564,12 +1463,6 @@ int UExtendedGameSettingsSubsystem::GetQualityPreset() const
 }
 
 
-/// <summary>
-/// Tries to set the QualityPreset at the specified index. 
-/// The specified index must be of a valid QualityPreset setup in the ControlPanel.
-/// </summary>
-/// <param name="Index">The index of the QualityPreset to set.</param>
-/// <returns>True if the preset was successfully set; false otherwise.</returns>
 bool UExtendedGameSettingsSubsystem::SetQualityPreset(int Index)
 {
 	// Don't set QualityPreset if setting is disabled.
@@ -1601,11 +1494,6 @@ bool UExtendedGameSettingsSubsystem::SetQualityPreset(int Index)
 }
 
 
-/// <summary>
-/// Returns the all available QualityPresets setup in the ControlPanel.
-/// If the ControlPanel is invalid it doesn't do anything.
-/// </summary>
-/// <returns>Reference to all available QualityPresets</returns>
 void UExtendedGameSettingsSubsystem::GetAvailableQualityPresets(TArray<UQualityPreset *> &Presets)
 {
 	if (ControlPanel)
@@ -1619,10 +1507,6 @@ void UExtendedGameSettingsSubsystem::GetAvailableQualityPresets(TArray<UQualityP
 }
 
 
-/// <summary>
-/// Updates the selected QualityPreset based on other settings changes.
-/// </summary>
-/// <param name="bSendNotify">Whether or not the OnQualityPresetChanged delegate needs to be called on successful setting update.</param>
 void UExtendedGameSettingsSubsystem::UpdateSelectedQualityPreset(bool bSendNotify)
 {
 	// No initialization checks are needed since all function callers already have them.
@@ -1666,15 +1550,8 @@ void UExtendedGameSettingsSubsystem::UpdateSelectedQualityPreset(bool bSendNotif
 		}
 	}
 }
-#pragma endregion
 
 
-#pragma region View Distance
-/// <summary>
-/// Retrieves the current ViewDistance setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored ViewDistance value.</returns>
 EViewDistanceMode UExtendedGameSettingsSubsystem::GetViewDistance() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1685,11 +1562,6 @@ EViewDistanceMode UExtendedGameSettingsSubsystem::GetViewDistance() const
 }
 
 
-/// <summary>
-/// Sets a new ViewDistance value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewViewDistance">The new ViewDistance value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetViewDistance(EViewDistanceMode NewViewDistance, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -1733,11 +1605,6 @@ void UExtendedGameSettingsSubsystem::SetViewDistance(EViewDistanceMode NewViewDi
 }
 
 
-/// <summary>
-/// Applies current ViewDistance range to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyViewDistance()
 {
 	// Don't apply ViewDistance if setting is disabled.
@@ -1760,23 +1627,12 @@ void UExtendedGameSettingsSubsystem::ApplyViewDistance()
 }
 
 
-/// <summary>
-/// Broadcast the OnViewDistanceApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyViewDistance()
 {
 	OnViewDistanceApplied.Broadcast(CurrentGraphicsSettings.ViewDistance);
 }
-#pragma endregion
 
 
-#pragma region Anti-Aliasing Quality
-/// <summary>
-/// Retrieves the current AntiAliasingQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored AntiAliasingQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetAntiAliasingQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1787,11 +1643,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetAntiAliasingQuality() 
 }
 
 
-/// <summary>
-/// Sets a new AntiAliasingQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewAntiAliasingQuality">The new AntiAliasingQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetAntiAliasingQuality(EEngineScalabilityMode NewAntiAliasingQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -1835,11 +1686,6 @@ void UExtendedGameSettingsSubsystem::SetAntiAliasingQuality(EEngineScalabilityMo
 }
 
 
-/// <summary>
-/// Applies current AntiAliasingQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyAntiAliasingQuality()
 {
 	// Don't apply AntiAliasingQuality if setting is disabled.
@@ -1862,23 +1708,12 @@ void UExtendedGameSettingsSubsystem::ApplyAntiAliasingQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnAntiAliasingQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyAntiAliasingQuality()
 {
 	OnAntiAliasingQualityApplied.Broadcast(CurrentGraphicsSettings.AntiAliasingQuality);
 }
-#pragma endregion
 
 
-#pragma region Post Processing Quality
-/// <summary>
-/// Retrieves the current PostProcessingQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored PostProcessingQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetPostProcessingQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1889,11 +1724,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetPostProcessingQuality(
 }
 
 
-/// <summary>
-/// Sets a new PostProcessingQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewPostProcessingQuality">The new PostProcessingQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetPostProcessingQuality(EEngineScalabilityMode NewPostProcessingQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -1937,11 +1767,6 @@ void UExtendedGameSettingsSubsystem::SetPostProcessingQuality(EEngineScalability
 }
 
 
-/// <summary>
-/// Applies current PostProcessingQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyPostProcessingQuality()
 {
 	// Don't apply PostProcessingQuality if setting is disabled.
@@ -1964,23 +1789,12 @@ void UExtendedGameSettingsSubsystem::ApplyPostProcessingQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnPostProcessingQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyPostProcessingQuality()
 {
 	OnPostProcessingQualityApplied.Broadcast(CurrentGraphicsSettings.PostProcessingQuality);
 }
-#pragma endregion
 
 
-#pragma region Shadows Quality
-/// <summary>
-/// Retrieves the current ShadowsQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored ShadowsQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetShadowsQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1991,11 +1805,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetShadowsQuality() const
 }
 
 
-/// <summary>
-/// Sets a new ShadowsQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewShadowsQuality">The new ShadowsQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetShadowsQuality(EEngineScalabilityMode NewShadowsQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2039,11 +1848,6 @@ void UExtendedGameSettingsSubsystem::SetShadowsQuality(EEngineScalabilityMode Ne
 }
 
 
-/// <summary>
-/// Applies current ShadowsQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyShadowsQuality()
 {
 	// Don't apply ShadowsQuality if setting is disabled.
@@ -2066,23 +1870,12 @@ void UExtendedGameSettingsSubsystem::ApplyShadowsQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnShadowsQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyShadowsQuality()
 {
 	OnShadowsQualityApplied.Broadcast(CurrentGraphicsSettings.ShadowsQuality);
 }
-#pragma endregion
 
 
-#pragma region Global Illumination Quality
-/// <summary>
-/// Retrieves the current GlobalIlluminationQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored GlobalIlluminationQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetGlobalIlluminationQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2093,11 +1886,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetGlobalIlluminationQual
 }
 
 
-/// <summary>
-/// Sets a new GlobalIlluminationQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewGlobalIlluminationQuality">The new GlobalIlluminationQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetGlobalIlluminationQuality(EEngineScalabilityMode NewGlobalIlluminationQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2141,11 +1929,6 @@ void UExtendedGameSettingsSubsystem::SetGlobalIlluminationQuality(EEngineScalabi
 }
 
 
-/// <summary>
-/// Applies current GlobalIlluminationQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyGlobalIlluminationQuality()
 {
 	// Don't apply GlobalIlluminationQuality if setting is disabled.
@@ -2168,23 +1951,12 @@ void UExtendedGameSettingsSubsystem::ApplyGlobalIlluminationQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnGlobalIlluminationQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyGlobalIlluminationQuality()
 {
 	OnGlobalIlluminationQualityApplied.Broadcast(CurrentGraphicsSettings.GlobalIlluminationQuality);
 }
-#pragma endregion
 
 
-#pragma region Reflections Quality
-/// <summary>
-/// Retrieves the current ReflectionsQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored ReflectionsQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetReflectionsQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2195,11 +1967,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetReflectionsQuality() c
 }
 
 
-/// <summary>
-/// Sets a new ReflectionsQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewReflectionsQuality">The new ReflectionsQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetReflectionsQuality(EEngineScalabilityMode NewReflectionsQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2243,11 +2010,6 @@ void UExtendedGameSettingsSubsystem::SetReflectionsQuality(EEngineScalabilityMod
 }
 
 
-/// <summary>
-/// Applies current ReflectionsQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyReflectionsQuality()
 {
 	// Don't apply ReflectionsQuality if setting is disabled.
@@ -2270,23 +2032,12 @@ void UExtendedGameSettingsSubsystem::ApplyReflectionsQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnReflectionsQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyReflectionsQuality()
 {
 	OnReflectionsQualityApplied.Broadcast(CurrentGraphicsSettings.ReflectionsQuality);
 }
-#pragma endregion
 
 
-#pragma region Textures Quality
-/// <summary>
-/// Retrieves the current TexturesQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored TexturesQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetTexturesQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2297,11 +2048,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetTexturesQuality() cons
 }
 
 
-/// <summary>
-/// Sets a new TexturesQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewTexturesQuality">The new TexturesQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetTexturesQuality(EEngineScalabilityMode NewTexturesQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2345,11 +2091,6 @@ void UExtendedGameSettingsSubsystem::SetTexturesQuality(EEngineScalabilityMode N
 }
 
 
-/// <summary>
-/// Applies current TexturesQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyTexturesQuality()
 {
 	// Don't apply TexturesQuality if setting is disabled.
@@ -2372,23 +2113,12 @@ void UExtendedGameSettingsSubsystem::ApplyTexturesQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnTexturesQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyTexturesQuality()
 {
 	OnTexturesQualityApplied.Broadcast(CurrentGraphicsSettings.TexturesQuality);
 }
-#pragma endregion
 
 
-#pragma region Effects Quality
-/// <summary>
-/// Retrieves the current EffectsQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored EffectsQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetEffectsQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2399,11 +2129,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetEffectsQuality() const
 }
 
 
-/// <summary>
-/// Sets a new EffectsQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewEffectsQuality">The new EffectsQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetEffectsQuality(EEngineScalabilityMode NewEffectsQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2447,11 +2172,6 @@ void UExtendedGameSettingsSubsystem::SetEffectsQuality(EEngineScalabilityMode Ne
 }
 
 
-/// <summary>
-/// Applies current EffectsQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyEffectsQuality()
 {
 	// Don't apply EffectsQuality if setting is disabled.
@@ -2474,23 +2194,12 @@ void UExtendedGameSettingsSubsystem::ApplyEffectsQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnEffectsQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyEffectsQuality()
 {
 	OnEffectsQualityApplied.Broadcast(CurrentGraphicsSettings.EffectsQuality);
 }
-#pragma endregion
 
 
-#pragma region Foliage Quality
-/// <summary>
-/// Retrieves the current FoliageQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored FoliageQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetFoliageQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2501,11 +2210,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetFoliageQuality() const
 }
 
 
-/// <summary>
-/// Sets a new FoliageQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewFoliageQuality">The new FoliageQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetFoliageQuality(EEngineScalabilityMode NewFoliageQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2549,11 +2253,6 @@ void UExtendedGameSettingsSubsystem::SetFoliageQuality(EEngineScalabilityMode Ne
 }
 
 
-/// <summary>
-/// Applies current FoliageQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyFoliageQuality()
 {
 	// Don't apply FoliageQuality if setting is disabled.
@@ -2576,23 +2275,12 @@ void UExtendedGameSettingsSubsystem::ApplyFoliageQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnFoliageQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyFoliageQuality()
 {
 	OnFoliageQualityApplied.Broadcast(CurrentGraphicsSettings.FoliageQuality);
 }
-#pragma endregion
 
 
-#pragma region Shading Quality
-/// <summary>
-/// Retrieves the current ShadingQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored ShadingQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetShadingQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2603,11 +2291,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetShadingQuality() const
 }
 
 
-/// <summary>
-/// Sets a new ShadingQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewShadingQuality">The new ShadingQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetShadingQuality(EEngineScalabilityMode NewShadingQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2651,11 +2334,6 @@ void UExtendedGameSettingsSubsystem::SetShadingQuality(EEngineScalabilityMode Ne
 }
 
 
-/// <summary>
-/// Applies current ShadingQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyShadingQuality()
 {
 	// Don't apply ShadingQuality if setting is disabled.
@@ -2678,23 +2356,12 @@ void UExtendedGameSettingsSubsystem::ApplyShadingQuality()
 }
 
 
-/// <summary>
-/// Broadcast the OnShadingQualityApplied delegate once GameUserSettings have been properly applied.
-/// This method is only required for settings that are built upon the already existing UGameUserSettings class.
-/// </summary>
 void UExtendedGameSettingsSubsystem::NotifyApplyShadingQuality()
 {
 	OnShadingQualityApplied.Broadcast(CurrentGraphicsSettings.ShadingQuality);
 }
-#pragma endregion
 
 
-#pragma region Landscape Quality
-/// <summary>
-/// Retrieves the current LandscapeQuality setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored LandscapeQuality value.</returns>
 EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetLandscapeQuality() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2705,11 +2372,6 @@ EEngineScalabilityMode UExtendedGameSettingsSubsystem::GetLandscapeQuality() con
 }
 
 
-/// <summary>
-/// Sets a new LandscapeQuality value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewLandscapeQuality">The new LandscapeQuality value to set.</param>
-/// <param name="bUpdateQualityPreset">If the currently selected QualityPreset needs to be updated.</param>
 void UExtendedGameSettingsSubsystem::SetLandscapeQuality(EEngineScalabilityMode NewLandscapeQuality, bool bUpdateQualityPreset)
 {
 	if (!IsSubsystemInitialized())
@@ -2753,11 +2415,6 @@ void UExtendedGameSettingsSubsystem::SetLandscapeQuality(EEngineScalabilityMode 
 }
 
 
-/// <summary>
-/// Applies current LandscapeQuality to the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyLandscapeQuality()
 {
 	// Don't apply LandscapeQuality if setting is disabled.
@@ -2791,17 +2448,8 @@ void UExtendedGameSettingsSubsystem::ApplyLandscapeQuality()
 }
 #pragma endregion
 
-#pragma endregion
-
 
 #pragma region Accessibility Settings
-
-#pragma region Color Blind Mode
-/// <summary>
-/// Retrieves the current ColorBlindMode setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored ColorBlindMode value.</returns>
 EColorBlindMode UExtendedGameSettingsSubsystem::GetColorBlindMode() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2812,10 +2460,6 @@ EColorBlindMode UExtendedGameSettingsSubsystem::GetColorBlindMode() const
 }
 
 
-/// <summary>
-/// Sets a new ColorBlindMode value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewColorBlindMode">The new ColorBlindMode value to set.</param>
 void UExtendedGameSettingsSubsystem::SetColorBlindMode(EColorBlindMode NewColorBlindMode)
 {
 	if (!IsSubsystemInitialized())
@@ -2855,11 +2499,6 @@ void UExtendedGameSettingsSubsystem::SetColorBlindMode(EColorBlindMode NewColorB
 }
 
 
-/// <summary>
-/// Applies new ColorBlindMode values in the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyColorBlindMode()
 {
 	// Don't apply ColorBlindMode if setting is disabled.
@@ -2879,15 +2518,8 @@ void UExtendedGameSettingsSubsystem::ApplyColorBlindMode()
 	// Notify OnColorBlindModeApplied.
 	OnColorBlindModeApplied.Broadcast(CurrentAccessibilitySettings.ColorBlindMode);
 }
-#pragma endregion
 
 
-#pragma region Color Blind Strength
-/// <summary>
-/// Retrieves the current ColorBlindStrength setting value.
-/// WARNING: This will also return unapplied settings, which may differ from saved ones.
-/// </summary>
-/// <returns>The currently stored ColorBlindStrength value.</returns>
 int32 UExtendedGameSettingsSubsystem::GetColorBlindStrength() const
 {
 #if !UE_BUILD_SHIPPING
@@ -2898,10 +2530,6 @@ int32 UExtendedGameSettingsSubsystem::GetColorBlindStrength() const
 }
 
 
-/// <summary>
-/// Sets a new ColorBlindStrength value in the ExtendedGameSettingsSubsystem if it differs from the current one.
-/// </summary>
-/// <param name="NewColorBlindStrength">The new ColorBlindStrength value to set.</param>
 void UExtendedGameSettingsSubsystem::SetColorBlindStrength(int32 Strength)
 {
 	if (!IsSubsystemInitialized())
@@ -2941,11 +2569,6 @@ void UExtendedGameSettingsSubsystem::SetColorBlindStrength(int32 Strength)
 }
 
 
-/// <summary>
-/// Applies new ColorBlindStrength values in the game.
-/// WARNING: The function has not been exposed to blueprints because it is meant to only be called through 
-/// the ApplySettings() function (hence why there's no Subsystem initialization checks in this function).
-/// </summary>
 void UExtendedGameSettingsSubsystem::ApplyColorBlindStrength()
 {
 	// Don't apply ColorBlindStrength if setting is disabled.
@@ -2964,6 +2587,4 @@ void UExtendedGameSettingsSubsystem::ApplyColorBlindStrength()
 	// Notify OnColorBlindStrengthApplied.
 	OnColorBlindStrengthApplied.Broadcast(CurrentAccessibilitySettings.ColorBlindStrength);
 }
-#pragma endregion
-
 #pragma endregion

@@ -30,6 +30,15 @@ public:
 #pragma endregion
 
 
+#pragma region Controls Settings
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Settings|Controls")
+	bool bMouseHorizontalSensitivity = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Settings|Controls")
+	bool bMouseVerticalSensitivity = true;
+#pragma endregion
+
+
 #pragma region Graphics Settings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Settings|Graphics")
 	bool bDisplayMode = true;
