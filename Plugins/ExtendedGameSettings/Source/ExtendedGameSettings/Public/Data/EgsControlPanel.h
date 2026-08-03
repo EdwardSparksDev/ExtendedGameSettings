@@ -19,6 +19,27 @@ class EXTENDEDGAMESETTINGS_API UEgsControlPanel : public UDataAsset
 
 public:
 
+#pragma region General Settings
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "General Settings")
+	bool bDisableSettingsInEditor = true;
+#pragma endregion
+
+
+#pragma region Enabled Panels
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Panels")
+	bool bDisplayAudioPanel = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Panels")
+	bool bDisplayControlsPanel = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Panels")
+	bool bDisplayGraphicsPanel = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Panels")
+	bool bDisplayAccessibilityPanel = true;
+#pragma endregion
+
+
 #pragma region Enabled Settings
 
 #pragma region Audio Settings
@@ -36,6 +57,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Settings|Controls")
 	bool bMouseVerticalSensitivity = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enabled Settings|Controls")
+	bool bInvertMouseY = true;
 #pragma endregion
 
 

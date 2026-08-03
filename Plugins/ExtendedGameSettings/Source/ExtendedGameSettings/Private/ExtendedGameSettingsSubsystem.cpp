@@ -36,11 +36,11 @@
 #define DEBUG_GETTER_WARNINGS(FuncName, Condition) \
 	if (!ControlPanel) \
 	{ \
-		UE_LOG(ExtendedGameSettings, Warning, TEXT("%s: ControlPanel is invalid. Couldn't check if the setting was enabled."), TEXT(FuncName)); \
+		UE_LOG(LogExtendedGameSettings, Warning, TEXT("%s: ControlPanel is invalid. Couldn't check if the setting was enabled."), TEXT(FuncName)); \
 	} \
 	else if (!(Condition)) \
 	{ \
-		UE_LOG(ExtendedGameSettings, Warning, TEXT("%s: Setting is disabled, returning an uninitialized value..."), TEXT(FuncName)); \
+		UE_LOG(LogExtendedGameSettings, Warning, TEXT("%s: Setting is disabled, returning an uninitialized value..."), TEXT(FuncName)); \
 	}
 #endif
 #pragma endregion
@@ -65,19 +65,25 @@ void UExtendedGameSettingsSubsystem::InitializeSettings()
 
 	if (IsSubsystemInitialized())
 	{
+		if (GIsEditor && ControlPanel->bDisableSettingsInEditor)
+		{
+			return;
+		}
+
 		// Load settings and forcefully apply them for the first time.
 		ValidateAndTransferSettings(ESettingsTransferMode::SaveToSubsystem);
+
 		ApplySettings(false, true);
 
 		// Prepare to call the PostInitializeSettings() function next frame.
 		GetWorld()->GetTimerManager().SetTimerForNextTick(this, &UExtendedGameSettingsSubsystem::PostInitializeSettings);
 
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Log, TEXT("Settings initialization completed. Waiting for post initialization..."));
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("Settings initialization completed. Waiting for post initialization..."));
 	}
 	else
 	{
-		UE_LOG(ExtendedGameSettings, Error, TEXT("Settings initialization failed!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("Settings initialization failed!"));
 #endif
 	}
 }
@@ -114,7 +120,7 @@ void UExtendedGameSettingsSubsystem::PostInitializeSettings()
 	InitializeAudioVolumesSoundMix();
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("All settings applied!"));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("All settings applied!"));
 #endif
 }
 
@@ -132,7 +138,7 @@ void UExtendedGameSettingsSubsystem::LoadSettingsFromDisk()
 #if !UE_BUILD_SHIPPING
 	else
 	{
-		UE_LOG(ExtendedGameSettings, Log, TEXT("SaveData successfully loaded from disk!"));
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("SaveData successfully loaded from disk!"));
 	}
 #endif
 }
@@ -151,7 +157,7 @@ void UExtendedGameSettingsSubsystem::CreateAndSaveNewSettingsData()
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("New SaveData instance created, attempting to save..."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("New SaveData instance created, attempting to save..."));
 #endif
 
 	SaveSettingsToDisk();
@@ -169,7 +175,7 @@ void UExtendedGameSettingsSubsystem::SaveSettingsToDisk()
 		}
 
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Log, TEXT("All settings have been saved!"));
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("All settings have been saved!"));
 #endif
 	}
 	else
@@ -201,6 +207,7 @@ void UExtendedGameSettingsSubsystem::ValidateAndTransferSettings(ESettingsTransf
 		InitializeGamma();
 
 		CurrentAudioSettings = SaveData->AudioSettings;
+		CurrentControlsSettings = SaveData->ControlsSettings;
 		CurrentGraphicsSettings = SaveData->GraphicsSettings;
 		CurrentAccessibilitySettings = SaveData->AccessibilitySettings;
 
@@ -210,6 +217,7 @@ void UExtendedGameSettingsSubsystem::ValidateAndTransferSettings(ESettingsTransf
 
 	case ESettingsTransferMode::SubsystemToSave:
 		SaveData->AudioSettings = CurrentAudioSettings;
+		SaveData->ControlsSettings = CurrentControlsSettings;
 		SaveData->GraphicsSettings = CurrentGraphicsSettings;
 		SaveData->AccessibilitySettings = CurrentAccessibilitySettings;
 		break;
@@ -222,7 +230,7 @@ bool UExtendedGameSettingsSubsystem::IsSubsystemInitialized() const
 	if (!SaveData)
 	{
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Error, TEXT("SaveData is nullptr!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("SaveData is nullptr!"));
 #endif
 		return false;
 	}
@@ -230,7 +238,7 @@ bool UExtendedGameSettingsSubsystem::IsSubsystemInitialized() const
 	if (!ControlPanel)
 	{
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Error, TEXT("ControlPanel is nullptr!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("ControlPanel is nullptr!"));
 #endif
 		return false;
 	}
@@ -266,7 +274,7 @@ void UExtendedGameSettingsSubsystem::HandleSaveError(ESaveError ErrorCode)
 	}
 
 	// Log the error message.
-	UE_LOG(ExtendedGameSettings, Error, TEXT("%s"), *ErrorMessage);
+	UE_LOG(LogExtendedGameSettings, Error, TEXT("%s"), *ErrorMessage);
 
 #endif
 }
@@ -281,6 +289,11 @@ UEgsControlPanel *UExtendedGameSettingsSubsystem::GetControlPanel() const
 void UExtendedGameSettingsSubsystem::ApplySettings(bool bAutoSave, bool bForceApply)
 {
 	if (!IsSubsystemInitialized())
+	{
+		return;
+	}
+
+	if (GIsEditor && ControlPanel->bDisableSettingsInEditor)
 	{
 		return;
 	}
@@ -332,6 +345,7 @@ void UExtendedGameSettingsSubsystem::ForceApplySettings()
 	// Controls Settings.
 	ApplyMouseHorizontalSensitivity();
 	ApplyMouseVerticalSensitivity();
+	ApplyInvertMouseY();
 
 	// Graphics Settings.
 	ApplyDisplayMode();
@@ -374,7 +388,7 @@ void UExtendedGameSettingsSubsystem::DiscardChanges()
 	DiscardAccessibilityChanges();
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("All settings changes have been discarded."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("All settings changes have been discarded."));
 #endif
 }
 
@@ -391,7 +405,7 @@ void UExtendedGameSettingsSubsystem::DiscardAudioChanges()
 	SetMuteOnFocusLoss(SaveData->AudioSettings.bMuteOnFocusLoss);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("All audio settings changes have been discarded."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("All audio settings changes have been discarded."));
 #endif
 }
 
@@ -400,9 +414,10 @@ void UExtendedGameSettingsSubsystem::DiscardControlsChanges()
 {
 	SetMouseHorizontalSensitivity(SaveData->ControlsSettings.MouseHorizontalSensitivity);
 	SetMouseVerticalSensitivity(SaveData->ControlsSettings.MouseVerticalSensitivity);
+	SetInvertMouseY(SaveData->ControlsSettings.bInvertMouseY);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("All controls settings changes have been discarded."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("All controls settings changes have been discarded."));
 #endif
 }
 
@@ -430,7 +445,7 @@ void UExtendedGameSettingsSubsystem::DiscardGraphicsChanges()
 	SetLandscapeQuality(SaveData->GraphicsSettings.LandscapeQuality);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("All graphics settings changes have been discarded."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("All graphics settings changes have been discarded."));
 #endif
 }
 
@@ -441,7 +456,7 @@ void UExtendedGameSettingsSubsystem::DiscardAccessibilityChanges()
 	SetColorBlindStrength(SaveData->AccessibilitySettings.ColorBlindStrength);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("All accessibility settings changes have been discarded."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("All accessibility settings changes have been discarded."));
 #endif
 }
 
@@ -461,7 +476,7 @@ void UExtendedGameSettingsSubsystem::RestoreAudioDefaults()
 	{
 #if !UE_BUILD_SHIPPING
 
-		UE_LOG(ExtendedGameSettings, Error, TEXT("RestoreAudioDefaults(): attempted to access ControlPanel while pointer is nullptr!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("RestoreAudioDefaults(): attempted to access ControlPanel while pointer is nullptr!"));
 #endif
 		return;
 	}
@@ -478,7 +493,7 @@ void UExtendedGameSettingsSubsystem::RestoreAudioDefaults()
 	SetMuteOnFocusLoss(DefaultAudioSettings.bMuteOnFocusLoss);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Restored audio defaults."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Restored audio defaults."));
 #endif
 }
 
@@ -489,9 +504,10 @@ void UExtendedGameSettingsSubsystem::RestoreControlsDefaults()
 
 	SetMouseHorizontalSensitivity(DefaultControlsSettings.MouseHorizontalSensitivity);
 	SetMouseVerticalSensitivity(DefaultControlsSettings.MouseVerticalSensitivity);
+	SetInvertMouseY(DefaultControlsSettings.bInvertMouseY);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Restored controls defaults."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Restored controls defaults."));
 #endif
 }
 
@@ -524,7 +540,7 @@ void UExtendedGameSettingsSubsystem::RestoreGraphicsDefaults()
 	SetLandscapeQuality(DefaultGraphicsSettings.LandscapeQuality);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Restored graphics defaults."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Restored graphics defaults."));
 #endif
 }
 
@@ -537,7 +553,7 @@ void UExtendedGameSettingsSubsystem::RestoreAccessibilityDefaults()
 	SetColorBlindStrength(DefaultAccessibilitySettings.ColorBlindStrength);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Restored accessibility defaults."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Restored accessibility defaults."));
 #endif
 }
 #pragma endregion
@@ -594,7 +610,7 @@ void UExtendedGameSettingsSubsystem::InitializeAudioVolumesSoundMix()
 		for (TPair<FName, float> Pair : CurrentAudioSettings.AudioVolumesValues)
 		{
 #if !UE_BUILD_SHIPPING
-			UE_LOG(ExtendedGameSettings, Log, TEXT("Applying AudioVolume (%s): %f..."), *Pair.Key.ToString(), Pair.Value);
+			UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying AudioVolume (%s): %f..."), *Pair.Key.ToString(), Pair.Value);
 #endif
 
 			USoundClass *SoundClass = ControlPanel->GetAudioVolumeSoundClass(Pair.Key);
@@ -648,7 +664,7 @@ void UExtendedGameSettingsSubsystem::SetAudioVolume(FName AudioVolumeID, float V
 	UGameplayStatics::SetSoundMixClassOverride(this, ControlPanel->AudioVolumesSoundMix, AudioVolumeSoundClass, *AudioVolumeValue, 1.f, 0.f);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set AudioVolume (%s): %f."), *AudioVolumeID.ToString(), *AudioVolumeValue);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set AudioVolume (%s): %f."), *AudioVolumeID.ToString(), *AudioVolumeValue);
 #endif
 
 	OnAudioVolumeChanged.Broadcast(AudioVolumeID, Value);
@@ -657,11 +673,11 @@ void UExtendedGameSettingsSubsystem::SetAudioVolume(FName AudioVolumeID, float V
 	float *SavedAudioVolumeValue = SaveData->AudioSettings.AudioVolumesValues.Find(AudioVolumeID);
 	if (SavedAudioVolumeValue)
 	{
-		bool bSubscribe = *AudioVolumeValue != *SavedAudioVolumeValue;
+		bool bSubscribe = !FMath::IsNearlyEqual(*AudioVolumeValue, *SavedAudioVolumeValue, FloatErrorTolerance);
 		UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyAudioVolumes, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyAudioVolumes() %s the OnApplySettings."),
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyAudioVolumes() %s the OnApplySettings."),
 			(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 	}
@@ -677,7 +693,7 @@ void UExtendedGameSettingsSubsystem::ApplyAudioVolumes()
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying AudioVolumes..."));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying AudioVolumes..."));
 #endif
 }
 
@@ -715,7 +731,7 @@ void UExtendedGameSettingsSubsystem::SetMuteOnFocusLoss(bool bEnable)
 	CurrentAudioSettings.bMuteOnFocusLoss = bEnable;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set MuteOnFocusLoss: %s."), bEnable ? TEXT("true") : TEXT("false"));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set MuteOnFocusLoss: %s."), bEnable ? TEXT("true") : TEXT("false"));
 #endif
 
 	OnMuteOnFocusLossChanged.Broadcast(bEnable);
@@ -725,7 +741,7 @@ void UExtendedGameSettingsSubsystem::SetMuteOnFocusLoss(bool bEnable)
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyMuteOnFocusLoss, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyMuteOnFocusLoss() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyMuteOnFocusLoss() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -742,7 +758,7 @@ void UExtendedGameSettingsSubsystem::ApplyMuteOnFocusLoss()
 	FApp::SetUnfocusedVolumeMultiplier(CurrentAudioSettings.bMuteOnFocusLoss ? 0.0f : 1.0f);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying MuteOnFocusLoss: %s..."), CurrentAudioSettings.bMuteOnFocusLoss ?
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying MuteOnFocusLoss: %s..."), CurrentAudioSettings.bMuteOnFocusLoss ?
 		TEXT("true") : TEXT("false"));
 #endif
 
@@ -785,17 +801,17 @@ void UExtendedGameSettingsSubsystem::SetMouseHorizontalSensitivity(float Value)
 	CurrentControlsSettings.MouseHorizontalSensitivity = Value;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set MouseHorizontalSensitivity: %f."), Value);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set MouseHorizontalSensitivity: %f."), Value);
 #endif
 
 	OnMouseHorizontalSensitivityChanged.Broadcast(Value);
 
 	// Update ApplyMouseHorizontalSensitivity() function binding to the OnApplySettings delegate.
-	bool bSubscribe = CurrentControlsSettings.MouseHorizontalSensitivity != SaveData->ControlsSettings.MouseHorizontalSensitivity;
+	bool bSubscribe = !FMath::IsNearlyEqual(CurrentControlsSettings.MouseHorizontalSensitivity, SaveData->ControlsSettings.MouseHorizontalSensitivity, FloatErrorTolerance);
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyMouseHorizontalSensitivity, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyMouseHorizontalSensitivity() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyMouseHorizontalSensitivity() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -810,7 +826,7 @@ void UExtendedGameSettingsSubsystem::ApplyMouseHorizontalSensitivity()
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying MouseHorizontalSensitivity: %f..."), CurrentControlsSettings.MouseHorizontalSensitivity);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying MouseHorizontalSensitivity: %f..."), CurrentControlsSettings.MouseHorizontalSensitivity);
 #endif
 
 	// Notify OnMouseHorizontalSensitivityApplied.
@@ -851,17 +867,17 @@ void UExtendedGameSettingsSubsystem::SetMouseVerticalSensitivity(float Value)
 	CurrentControlsSettings.MouseVerticalSensitivity = Value;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set MouseVerticalSensitivity: %f."), Value);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set MouseVerticalSensitivity: %f."), Value);
 #endif
 
 	OnMouseVerticalSensitivityChanged.Broadcast(Value);
 
 	// Update ApplyMouseVerticalSensitivity() function binding to the OnApplySettings delegate.
-	bool bSubscribe = CurrentControlsSettings.MouseVerticalSensitivity != SaveData->ControlsSettings.MouseVerticalSensitivity;
+	bool bSubscribe = !FMath::IsNearlyEqual(CurrentControlsSettings.MouseVerticalSensitivity, SaveData->ControlsSettings.MouseVerticalSensitivity, FloatErrorTolerance);
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyMouseVerticalSensitivity, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyMouseVerticalSensitivity() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyMouseVerticalSensitivity() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -876,11 +892,77 @@ void UExtendedGameSettingsSubsystem::ApplyMouseVerticalSensitivity()
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying MouseVerticalSensitivity: %f..."), CurrentControlsSettings.MouseVerticalSensitivity);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying MouseVerticalSensitivity: %f..."), CurrentControlsSettings.MouseVerticalSensitivity);
 #endif
 
 	// Notify OnMouseVerticalSensitivityApplied.
 	OnMouseVerticalSensitivityApplied.Broadcast(CurrentControlsSettings.MouseVerticalSensitivity);
+}
+
+
+bool UExtendedGameSettingsSubsystem::GetInvertMouseY() const
+{
+#if !UE_BUILD_SHIPPING
+	DEBUG_GETTER_WARNINGS("GetInvertMouseY()", ControlPanel->bInvertMouseY);
+#endif
+
+	return CurrentControlsSettings.bInvertMouseY;
+}
+
+
+void UExtendedGameSettingsSubsystem::SetInvertMouseY(bool bEnable)
+{
+	if (!IsSubsystemInitialized())
+	{
+		return;
+	}
+
+	// Don't set InvertMouseY if setting is disabled.
+	if (!ControlPanel->bInvertMouseY)
+	{
+		return;
+	}
+
+	// Avoid setting a value already set.
+	if (CurrentControlsSettings.bInvertMouseY == bEnable)
+	{
+		return;
+	}
+
+	// Update the CurrentControlsSettings and send the notify.
+	CurrentControlsSettings.bInvertMouseY = bEnable;
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set InvertMouseY: %s."), bEnable ? TEXT("true") : TEXT("false"));
+#endif
+
+	OnInvertMouseYChanged.Broadcast(bEnable);
+
+	// Update ApplyVSync() function binding to the OnApplySettings delegate.
+	bool bSubscribe = CurrentControlsSettings.bInvertMouseY != SaveData->ControlsSettings.bInvertMouseY;
+	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyInvertMouseY, bSubscribe);
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyInvertMouseY() %s the OnApplySettings."),
+		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
+#endif
+}
+
+
+void UExtendedGameSettingsSubsystem::ApplyInvertMouseY()
+{
+	// Don't apply ApplyInvertMouseY if setting is disabled.
+	if (!ControlPanel->bInvertMouseY)
+	{
+		return;
+	}
+
+#if !UE_BUILD_SHIPPING
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying InvertMouseY: %s..."), CurrentControlsSettings.bInvertMouseY ? TEXT("true") : TEXT("false"));
+#endif
+
+	// Notify OnInvertMouseYApplied.
+	OnInvertMouseYApplied.Broadcast(CurrentControlsSettings.bInvertMouseY);
 }
 #pragma endregion
 
@@ -925,7 +1007,7 @@ void UExtendedGameSettingsSubsystem::SetDisplayMode(EDisplayMode NewDisplayMode)
 	CurrentGraphicsSettings.DisplayMode = NewDisplayMode;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set DisplayMode: %s."), *UEnum::GetValueAsString(NewDisplayMode));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set DisplayMode: %s."), *UEnum::GetValueAsString(NewDisplayMode));
 #endif
 
 	OnDisplayModeChanged.Broadcast(NewDisplayMode);
@@ -935,7 +1017,7 @@ void UExtendedGameSettingsSubsystem::SetDisplayMode(EDisplayMode NewDisplayMode)
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyDisplayMode, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyDisplayMode() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyDisplayMode() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -967,7 +1049,7 @@ void UExtendedGameSettingsSubsystem::ApplyDisplayMode()
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying DisplayMode: %s..."), *UEnum::GetValueAsString(DisplayMode));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying DisplayMode: %s..."), *UEnum::GetValueAsString(DisplayMode));
 #endif
 
 	// Notify OnDisplayModeApplied after applying GameUserSettings.
@@ -1053,7 +1135,7 @@ bool UExtendedGameSettingsSubsystem::SetScreenResolution(FIntPoint NewScreenReso
 			CurrentGraphicsSettings.ScreenResolution = NewScreenResolution;
 
 #if !UE_BUILD_SHIPPING
-			UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set ScreenResolution: %dx%d."),
+			UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set ScreenResolution: %dx%d."),
 				NewScreenResolution.X, NewScreenResolution.Y);
 #endif
 
@@ -1064,7 +1146,7 @@ bool UExtendedGameSettingsSubsystem::SetScreenResolution(FIntPoint NewScreenReso
 			UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyScreenResolution, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-			UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyScreenResolution() %s the OnApplySettings."),
+			UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyScreenResolution() %s the OnApplySettings."),
 				(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -1087,7 +1169,7 @@ void UExtendedGameSettingsSubsystem::ApplyScreenResolution()
 	UGameUserSettings::GetGameUserSettings()->SetScreenResolution(CurrentGraphicsSettings.ScreenResolution);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying ScreenResolution: %dx%d..."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying ScreenResolution: %dx%d..."),
 		CurrentGraphicsSettings.ScreenResolution.X, CurrentGraphicsSettings.ScreenResolution.Y);
 #endif
 
@@ -1137,7 +1219,7 @@ void UExtendedGameSettingsSubsystem::SetVSync(bool bEnable)
 	CurrentGraphicsSettings.bVSync = bEnable;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set VSync: %s."), bEnable ? TEXT("true") : TEXT("false"));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set VSync: %s."), bEnable ? TEXT("true") : TEXT("false"));
 #endif
 
 	OnVSyncChanged.Broadcast(bEnable);
@@ -1147,7 +1229,7 @@ void UExtendedGameSettingsSubsystem::SetVSync(bool bEnable)
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyVSync, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyVSync() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyVSync() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -1164,7 +1246,7 @@ void UExtendedGameSettingsSubsystem::ApplyVSync()
 	UGameUserSettings::GetGameUserSettings()->SetVSyncEnabled(CurrentGraphicsSettings.bVSync);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying VSync: %s..."), CurrentGraphicsSettings.bVSync ? TEXT("true") : TEXT("false"));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying VSync: %s..."), CurrentGraphicsSettings.bVSync ? TEXT("true") : TEXT("false"));
 #endif
 
 	// Notify OnVSyncApplied after applying GameUserSettings.
@@ -1213,7 +1295,7 @@ void UExtendedGameSettingsSubsystem::SetFrameRateLimit(int NewFrameRateLimit)
 	CurrentGraphicsSettings.FrameRateLimit = NewFrameRateLimit;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set FrameRateLimit: %d."), NewFrameRateLimit);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set FrameRateLimit: %d."), NewFrameRateLimit);
 #endif
 
 	OnFrameRateLimitChanged.Broadcast(NewFrameRateLimit);
@@ -1223,7 +1305,7 @@ void UExtendedGameSettingsSubsystem::SetFrameRateLimit(int NewFrameRateLimit)
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyFrameRateLimit, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyFrameRateLimit() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyFrameRateLimit() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -1240,7 +1322,7 @@ void UExtendedGameSettingsSubsystem::ApplyFrameRateLimit()
 	UGameUserSettings::GetGameUserSettings()->SetFrameRateLimit(static_cast<float>(CurrentGraphicsSettings.FrameRateLimit));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying FrameRateLimit: %d..."), CurrentGraphicsSettings.FrameRateLimit);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying FrameRateLimit: %d..."), CurrentGraphicsSettings.FrameRateLimit);
 #endif
 
 	// Notify OnFrameRateLimitApplied after applying GameUserSettings.
@@ -1309,17 +1391,17 @@ void UExtendedGameSettingsSubsystem::SetGamma(float Value)
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set Gamma: %f."), Value);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set Gamma: %f."), Value);
 #endif
 
 	OnGammaChanged.Broadcast(Value);
 
 	// Update ApplyGamma() function binding to the OnApplySettings delegate.
-	bool bSubscribe = CurrentGraphicsSettings.Gamma != SaveData->GraphicsSettings.Gamma;
+	bool bSubscribe = !FMath::IsNearlyEqual(CurrentGraphicsSettings.Gamma, SaveData->GraphicsSettings.Gamma, FloatErrorTolerance);
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyGamma, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyGamma() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyGamma() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -1334,7 +1416,7 @@ void UExtendedGameSettingsSubsystem::ApplyGamma()
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying Gamma: %f..."), CurrentGraphicsSettings.Gamma);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying Gamma: %f..."), CurrentGraphicsSettings.Gamma);
 #endif
 
 	// Notify OnGammeApplied.
@@ -1375,7 +1457,7 @@ void UExtendedGameSettingsSubsystem::SetRayTracing(bool bEnable)
 	CurrentGraphicsSettings.bRayTracing = bEnable;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set RayTracing: %s."), bEnable ? TEXT("true") : TEXT("false"));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set RayTracing: %s."), bEnable ? TEXT("true") : TEXT("false"));
 #endif
 
 	OnRayTracingChanged.Broadcast(bEnable);
@@ -1385,7 +1467,7 @@ void UExtendedGameSettingsSubsystem::SetRayTracing(bool bEnable)
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyRayTracing, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyRayTracing() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyRayTracing() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -1418,7 +1500,7 @@ void UExtendedGameSettingsSubsystem::ApplyRayTracing()
 		UKismetSystemLibrary::ExecuteConsoleCommand(World, LumenRayTracingCommand);
 
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Log, TEXT("Applying RayTracing: %s..."), bRayTracing ? TEXT("true") : TEXT("false"));
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying RayTracing: %s..."), bRayTracing ? TEXT("true") : TEXT("false"));
 #endif
 
 		// Notify OnRayTracingApplied.
@@ -1427,7 +1509,7 @@ void UExtendedGameSettingsSubsystem::ApplyRayTracing()
 #if !UE_BUILD_SHIPPING
 	else
 	{
-		UE_LOG(ExtendedGameSettings, Error, TEXT("RayTracing failed to apply!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("RayTracing failed to apply!"));
 	}
 #endif
 }
@@ -1438,7 +1520,7 @@ bool UExtendedGameSettingsSubsystem::IsValidQualityPresetIndex(int Index) const
 	if (!ControlPanel)
 	{
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Error, TEXT("IsValidQualityPresetIndex(): attempted to access ControlPanel while pointer is nullptr!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("IsValidQualityPresetIndex(): attempted to access ControlPanel while pointer is nullptr!"));
 #endif
 		return false;
 	}
@@ -1482,7 +1564,7 @@ bool UExtendedGameSettingsSubsystem::SetQualityPreset(int Index)
 		}
 
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set QualityPreset: %d."), Index);
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set QualityPreset: %d."), Index);
 #endif
 
 		OnQualityPresetChanged.Broadcast(Index);
@@ -1502,7 +1584,7 @@ void UExtendedGameSettingsSubsystem::GetAvailableQualityPresets(TArray<UQualityP
 	}
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Error, TEXT("GetAvailableQualityPresets(): attempted to access ControlPanel while pointer is nullptr!"));
+	UE_LOG(LogExtendedGameSettings, Error, TEXT("GetAvailableQualityPresets(): attempted to access ControlPanel while pointer is nullptr!"));
 #endif
 }
 
@@ -1541,7 +1623,7 @@ void UExtendedGameSettingsSubsystem::UpdateSelectedQualityPreset(bool bSendNotif
 		CurrentQualityPreset = ActiveQualityPresetIndex;
 
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully updated QualityPreset: %d."), ActiveQualityPresetIndex);
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully updated QualityPreset: %d."), ActiveQualityPresetIndex);
 #endif
 
 		if (bSendNotify)
@@ -1585,7 +1667,7 @@ void UExtendedGameSettingsSubsystem::SetViewDistance(EViewDistanceMode NewViewDi
 	CurrentGraphicsSettings.ViewDistance = NewViewDistance;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set ViewDistance: %s."), *UEnum::GetValueAsString(NewViewDistance));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set ViewDistance: %s."), *UEnum::GetValueAsString(NewViewDistance));
 #endif
 
 	OnViewDistanceChanged.Broadcast(NewViewDistance);
@@ -1595,7 +1677,7 @@ void UExtendedGameSettingsSubsystem::SetViewDistance(EViewDistanceMode NewViewDi
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyViewDistance, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyViewDistance() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyViewDistance() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -1617,7 +1699,7 @@ void UExtendedGameSettingsSubsystem::ApplyViewDistance()
 	UGameUserSettings::GetGameUserSettings()->SetViewDistanceQuality(static_cast<int>(ViewDistance));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying ViewDistance: %s..."), *UEnum::GetValueAsString(ViewDistance));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying ViewDistance: %s..."), *UEnum::GetValueAsString(ViewDistance));
 #endif
 
 	// Notify OnViewDistanceApplied after applying GameUserSettings.
@@ -1666,7 +1748,7 @@ void UExtendedGameSettingsSubsystem::SetAntiAliasingQuality(EEngineScalabilityMo
 	CurrentGraphicsSettings.AntiAliasingQuality = NewAntiAliasingQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set AntiAliasingQuality: %s."), *UEnum::GetValueAsString(NewAntiAliasingQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set AntiAliasingQuality: %s."), *UEnum::GetValueAsString(NewAntiAliasingQuality));
 #endif
 
 	OnAntiAliasingQualityChanged.Broadcast(NewAntiAliasingQuality);
@@ -1676,7 +1758,7 @@ void UExtendedGameSettingsSubsystem::SetAntiAliasingQuality(EEngineScalabilityMo
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyAntiAliasingQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyAntiAliasingQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyAntiAliasingQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -1698,7 +1780,7 @@ void UExtendedGameSettingsSubsystem::ApplyAntiAliasingQuality()
 	UGameUserSettings::GetGameUserSettings()->SetAntiAliasingQuality(static_cast<int>(AntiAliasingQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying AntiAliasingQuality: %s..."), *UEnum::GetValueAsString(AntiAliasingQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying AntiAliasingQuality: %s..."), *UEnum::GetValueAsString(AntiAliasingQuality));
 #endif
 
 	// Notify OnAntiAliasingQualityApplied after applying GameUserSettings.
@@ -1747,7 +1829,7 @@ void UExtendedGameSettingsSubsystem::SetPostProcessingQuality(EEngineScalability
 	CurrentGraphicsSettings.PostProcessingQuality = NewPostProcessingQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set PostProcessingQuality: %s."), *UEnum::GetValueAsString(NewPostProcessingQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set PostProcessingQuality: %s."), *UEnum::GetValueAsString(NewPostProcessingQuality));
 #endif
 
 	OnPostProcessingQualityChanged.Broadcast(NewPostProcessingQuality);
@@ -1757,7 +1839,7 @@ void UExtendedGameSettingsSubsystem::SetPostProcessingQuality(EEngineScalability
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyPostProcessingQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyPostProcessingQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyPostProcessingQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -1779,7 +1861,7 @@ void UExtendedGameSettingsSubsystem::ApplyPostProcessingQuality()
 	UGameUserSettings::GetGameUserSettings()->SetPostProcessingQuality(static_cast<int>(PostProcessingQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying PostProcessingQuality: %s..."), *UEnum::GetValueAsString(PostProcessingQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying PostProcessingQuality: %s..."), *UEnum::GetValueAsString(PostProcessingQuality));
 #endif
 
 	// Notify OnPostProcessingQualityApplied after applying GameUserSettings.
@@ -1828,7 +1910,7 @@ void UExtendedGameSettingsSubsystem::SetShadowsQuality(EEngineScalabilityMode Ne
 	CurrentGraphicsSettings.ShadowsQuality = NewShadowsQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set ShadowsQuality: %s."), *UEnum::GetValueAsString(NewShadowsQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set ShadowsQuality: %s."), *UEnum::GetValueAsString(NewShadowsQuality));
 #endif
 
 	OnShadowsQualityChanged.Broadcast(NewShadowsQuality);
@@ -1838,7 +1920,7 @@ void UExtendedGameSettingsSubsystem::SetShadowsQuality(EEngineScalabilityMode Ne
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyShadowsQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyShadowsQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyShadowsQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -1860,7 +1942,7 @@ void UExtendedGameSettingsSubsystem::ApplyShadowsQuality()
 	UGameUserSettings::GetGameUserSettings()->SetShadowQuality(static_cast<int>(ShadowsQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying ShadowsQuality: %s..."), *UEnum::GetValueAsString(ShadowsQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying ShadowsQuality: %s..."), *UEnum::GetValueAsString(ShadowsQuality));
 #endif
 
 	// Notify OnShadowsQualityApplied after applying GameUserSettings.
@@ -1909,7 +1991,7 @@ void UExtendedGameSettingsSubsystem::SetGlobalIlluminationQuality(EEngineScalabi
 	CurrentGraphicsSettings.GlobalIlluminationQuality = NewGlobalIlluminationQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set GlobalIlluminationQuality: %s."), *UEnum::GetValueAsString(NewGlobalIlluminationQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set GlobalIlluminationQuality: %s."), *UEnum::GetValueAsString(NewGlobalIlluminationQuality));
 #endif
 
 	OnGlobalIlluminationQualityChanged.Broadcast(NewGlobalIlluminationQuality);
@@ -1919,7 +2001,7 @@ void UExtendedGameSettingsSubsystem::SetGlobalIlluminationQuality(EEngineScalabi
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyGlobalIlluminationQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyGlobalIlluminationQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyGlobalIlluminationQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -1941,7 +2023,7 @@ void UExtendedGameSettingsSubsystem::ApplyGlobalIlluminationQuality()
 	UGameUserSettings::GetGameUserSettings()->SetGlobalIlluminationQuality(static_cast<int>(GlobalIlluminationQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying GlobalIlluminationQuality: %s..."), *UEnum::GetValueAsString(GlobalIlluminationQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying GlobalIlluminationQuality: %s..."), *UEnum::GetValueAsString(GlobalIlluminationQuality));
 #endif
 
 	// Notify OnGlobalIlluminationQualityApplied after applying GameUserSettings.
@@ -1990,7 +2072,7 @@ void UExtendedGameSettingsSubsystem::SetReflectionsQuality(EEngineScalabilityMod
 	CurrentGraphicsSettings.ReflectionsQuality = NewReflectionsQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set ReflectionsQuality: %s."), *UEnum::GetValueAsString(NewReflectionsQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set ReflectionsQuality: %s."), *UEnum::GetValueAsString(NewReflectionsQuality));
 #endif
 
 	OnReflectionsQualityChanged.Broadcast(NewReflectionsQuality);
@@ -2000,7 +2082,7 @@ void UExtendedGameSettingsSubsystem::SetReflectionsQuality(EEngineScalabilityMod
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyReflectionsQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyReflectionsQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyReflectionsQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -2022,7 +2104,7 @@ void UExtendedGameSettingsSubsystem::ApplyReflectionsQuality()
 	UGameUserSettings::GetGameUserSettings()->SetReflectionQuality(static_cast<int>(ReflectionsQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying ReflectionsQuality: %s..."), *UEnum::GetValueAsString(ReflectionsQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying ReflectionsQuality: %s..."), *UEnum::GetValueAsString(ReflectionsQuality));
 #endif
 
 	// Notify OnReflectionsQualityApplied after applying GameUserSettings.
@@ -2071,7 +2153,7 @@ void UExtendedGameSettingsSubsystem::SetTexturesQuality(EEngineScalabilityMode N
 	CurrentGraphicsSettings.TexturesQuality = NewTexturesQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set TexturesQuality: %s."), *UEnum::GetValueAsString(NewTexturesQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set TexturesQuality: %s."), *UEnum::GetValueAsString(NewTexturesQuality));
 #endif
 
 	OnTexturesQualityChanged.Broadcast(NewTexturesQuality);
@@ -2081,7 +2163,7 @@ void UExtendedGameSettingsSubsystem::SetTexturesQuality(EEngineScalabilityMode N
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyTexturesQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyTexturesQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyTexturesQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -2103,7 +2185,7 @@ void UExtendedGameSettingsSubsystem::ApplyTexturesQuality()
 	UGameUserSettings::GetGameUserSettings()->SetTextureQuality(static_cast<int>(TexturesQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying TexturesQuality: %s..."), *UEnum::GetValueAsString(TexturesQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying TexturesQuality: %s..."), *UEnum::GetValueAsString(TexturesQuality));
 #endif
 
 	// Notify OnTexturesQualityApplied after applying GameUserSettings.
@@ -2152,7 +2234,7 @@ void UExtendedGameSettingsSubsystem::SetEffectsQuality(EEngineScalabilityMode Ne
 	CurrentGraphicsSettings.EffectsQuality = NewEffectsQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set EffectsQuality: %s."), *UEnum::GetValueAsString(NewEffectsQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set EffectsQuality: %s."), *UEnum::GetValueAsString(NewEffectsQuality));
 #endif
 
 	OnEffectsQualityChanged.Broadcast(NewEffectsQuality);
@@ -2162,7 +2244,7 @@ void UExtendedGameSettingsSubsystem::SetEffectsQuality(EEngineScalabilityMode Ne
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyEffectsQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyEffectsQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyEffectsQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -2184,7 +2266,7 @@ void UExtendedGameSettingsSubsystem::ApplyEffectsQuality()
 	UGameUserSettings::GetGameUserSettings()->SetVisualEffectQuality(static_cast<int>(EffectsQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying EffectsQuality: %s..."), *UEnum::GetValueAsString(EffectsQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying EffectsQuality: %s..."), *UEnum::GetValueAsString(EffectsQuality));
 #endif
 
 	// Notify OnEffectsQualityApplied after applying GameUserSettings.
@@ -2233,7 +2315,7 @@ void UExtendedGameSettingsSubsystem::SetFoliageQuality(EEngineScalabilityMode Ne
 	CurrentGraphicsSettings.FoliageQuality = NewFoliageQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set FoliageQuality: %s."), *UEnum::GetValueAsString(NewFoliageQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set FoliageQuality: %s."), *UEnum::GetValueAsString(NewFoliageQuality));
 #endif
 
 	OnFoliageQualityChanged.Broadcast(NewFoliageQuality);
@@ -2243,7 +2325,7 @@ void UExtendedGameSettingsSubsystem::SetFoliageQuality(EEngineScalabilityMode Ne
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyFoliageQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyFoliageQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyFoliageQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -2265,7 +2347,7 @@ void UExtendedGameSettingsSubsystem::ApplyFoliageQuality()
 	UGameUserSettings::GetGameUserSettings()->SetFoliageQuality(static_cast<int>(FoliageQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying FoliageQuality: %s..."), *UEnum::GetValueAsString(FoliageQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying FoliageQuality: %s..."), *UEnum::GetValueAsString(FoliageQuality));
 #endif
 
 	// Notify OnFoliageQualityApplied after applying GameUserSettings.
@@ -2314,7 +2396,7 @@ void UExtendedGameSettingsSubsystem::SetShadingQuality(EEngineScalabilityMode Ne
 	CurrentGraphicsSettings.ShadingQuality = NewShadingQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set ShadingQuality: %s."), *UEnum::GetValueAsString(NewShadingQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set ShadingQuality: %s."), *UEnum::GetValueAsString(NewShadingQuality));
 #endif
 
 	OnShadingQualityChanged.Broadcast(NewShadingQuality);
@@ -2324,7 +2406,7 @@ void UExtendedGameSettingsSubsystem::SetShadingQuality(EEngineScalabilityMode Ne
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyShadingQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyShadingQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyShadingQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -2346,7 +2428,7 @@ void UExtendedGameSettingsSubsystem::ApplyShadingQuality()
 	UGameUserSettings::GetGameUserSettings()->SetShadingQuality(static_cast<int>(ShadingQuality));
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying ShadingQuality: %s..."), *UEnum::GetValueAsString(ShadingQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying ShadingQuality: %s..."), *UEnum::GetValueAsString(ShadingQuality));
 #endif
 
 	// Notify OnShadingQualityApplied after applying GameUserSettings.
@@ -2395,7 +2477,7 @@ void UExtendedGameSettingsSubsystem::SetLandscapeQuality(EEngineScalabilityMode 
 	CurrentGraphicsSettings.LandscapeQuality = NewLandscapeQuality;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set LandscapeQuality: %s."), *UEnum::GetValueAsString(NewLandscapeQuality));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set LandscapeQuality: %s."), *UEnum::GetValueAsString(NewLandscapeQuality));
 #endif
 
 	OnLandscapeQualityChanged.Broadcast(NewLandscapeQuality);
@@ -2405,7 +2487,7 @@ void UExtendedGameSettingsSubsystem::SetLandscapeQuality(EEngineScalabilityMode 
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyLandscapeQuality, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyLandscapeQuality() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyLandscapeQuality() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 
@@ -2433,7 +2515,7 @@ void UExtendedGameSettingsSubsystem::ApplyLandscapeQuality()
 		UKismetSystemLibrary::ExecuteConsoleCommand(World, LandscapeQualityCommand);
 
 #if !UE_BUILD_SHIPPING
-		UE_LOG(ExtendedGameSettings, Log, TEXT("Applying LandscapeQuality: %s..."), *UEnum::GetValueAsString(LandscapeQuality));
+		UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying LandscapeQuality: %s..."), *UEnum::GetValueAsString(LandscapeQuality));
 #endif
 
 		// Notify OnLandscapeQualityApplied.
@@ -2442,7 +2524,7 @@ void UExtendedGameSettingsSubsystem::ApplyLandscapeQuality()
 #if !UE_BUILD_SHIPPING
 	else
 	{
-		UE_LOG(ExtendedGameSettings, Error, TEXT("LandscapeQuality failed to apply!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("LandscapeQuality failed to apply!"));
 	}
 #endif
 }
@@ -2483,7 +2565,7 @@ void UExtendedGameSettingsSubsystem::SetColorBlindMode(EColorBlindMode NewColorB
 	CurrentAccessibilitySettings.ColorBlindMode = NewColorBlindMode;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set ColorBlindMode: %s."), *UEnum::GetValueAsString(NewColorBlindMode));
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set ColorBlindMode: %s."), *UEnum::GetValueAsString(NewColorBlindMode));
 #endif
 
 	OnColorBlindModeChanged.Broadcast(NewColorBlindMode);
@@ -2493,7 +2575,7 @@ void UExtendedGameSettingsSubsystem::SetColorBlindMode(EColorBlindMode NewColorB
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyColorBlindMode, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyColorBlindMode() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyColorBlindMode() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -2511,7 +2593,7 @@ void UExtendedGameSettingsSubsystem::ApplyColorBlindMode()
 		(EColorVisionDeficiency)(int32)CurrentAccessibilitySettings.ColorBlindMode, CurrentAccessibilitySettings.ColorBlindStrength, true, false);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying ColorBlindMode: %s..."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying ColorBlindMode: %s..."),
 		*UEnum::GetValueAsString(CurrentAccessibilitySettings.ColorBlindMode));
 #endif
 
@@ -2553,17 +2635,17 @@ void UExtendedGameSettingsSubsystem::SetColorBlindStrength(int32 Strength)
 	CurrentAccessibilitySettings.ColorBlindStrength = Strength;
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Successfully set ColorBlindStrength: %d."), Strength);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Successfully set ColorBlindStrength: %d."), Strength);
 #endif
 
 	OnColorBlindStrengthChanged.Broadcast(Strength);
 
 	// Update ApplyColorBlindStrength() function binding to the OnApplySettings delegate.
-	bool bSubscribe = CurrentAccessibilitySettings.ColorBlindStrength != SaveData->AccessibilitySettings.ColorBlindStrength;
+	bool bSubscribe = !FMath::IsNearlyEqual(CurrentAccessibilitySettings.ColorBlindStrength, SaveData->AccessibilitySettings.ColorBlindStrength, FloatErrorTolerance);
 	UPDATE_ON_APPLY_SETTINGS_DELEGATE(&UExtendedGameSettingsSubsystem::ApplyColorBlindStrength, bSubscribe);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("ApplyColorBlindStrength() %s the OnApplySettings."),
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("ApplyColorBlindStrength() %s the OnApplySettings."),
 		(bSubscribe ? TEXT("added to/updated in") : TEXT("removed from")));
 #endif
 }
@@ -2581,7 +2663,7 @@ void UExtendedGameSettingsSubsystem::ApplyColorBlindStrength()
 		(EColorVisionDeficiency)(int32)CurrentAccessibilitySettings.ColorBlindMode, CurrentAccessibilitySettings.ColorBlindStrength, true, false);
 
 #if !UE_BUILD_SHIPPING
-	UE_LOG(ExtendedGameSettings, Log, TEXT("Applying ColorBlindStrength: %d..."), CurrentAccessibilitySettings.ColorBlindStrength);
+	UE_LOG(LogExtendedGameSettings, Log, TEXT("Applying ColorBlindStrength: %d..."), CurrentAccessibilitySettings.ColorBlindStrength);
 #endif
 
 	// Notify OnColorBlindStrengthApplied.

@@ -1,9 +1,9 @@
 {
 	"FileVersion": 3,
 	"Version": 1,
-	"VersionName": "0.2.3",
+	"VersionName": "0.2.4",
 	"FriendlyName": "Extended Game Settings",
-	"Description": "A vast collection of assorted game settings that allows extensive game customization.",
+	"Description": "A collection of assorted game settings that allows extended game customization.",
 	"Category": "Settings",
 	"CreatedBy": "Edward Sparks",
 	"CreatedByURL": "",

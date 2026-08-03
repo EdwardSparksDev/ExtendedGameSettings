@@ -183,6 +183,26 @@ public:
 	// Delegate for notifying when a new MouseVerticalSensitivity value gets applied.
 	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Controls Settings|Mouse Sensitivity")
 	FFloatNotify OnMouseVerticalSensitivityApplied;
+
+
+	// Retrieves the current InvertMouseY setting value.
+	// WARNING: Returns even unapplied values, which may differ from saved ones.
+	// @return The currently stored InvertMouseY value.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings|Controls Settings|Invert Mouse Y")
+	bool GetInvertMouseY() const;
+
+	// Sets a new InvertMouseY without applying it.
+	// @param bEnable The new InvertMouseY to be set.
+	UFUNCTION(BlueprintCallable, Category = "Extended Game Settings|Controls Settings|Invert Mouse Y")
+	void SetInvertMouseY(bool bEnable);
+
+	// Delegate for notifying when InvertMouseY value changes.
+	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Controls Settings|Invert Mouse Y")
+	FBoolNotify OnInvertMouseYChanged;
+
+	// Delegate for notifying when a new InvertMouseY value gets applied.
+	UPROPERTY(BlueprintAssignable, Category = "Extended Game Settings|Controls Settings|Invert Mouse Y")
+	FBoolNotify OnInvertMouseYApplied;
 #pragma endregion
 
 
@@ -621,6 +641,8 @@ public:
 protected:
 
 #pragma region Subsystem
+	static constexpr float FloatErrorTolerance = 0.0001f;
+
 	// Static support variables.
 	static const FString SaveSlotName;
 	static constexpr int32 SaveSlotIndex = 0;
@@ -684,9 +706,12 @@ protected:
 	UFUNCTION()
 	void ApplyMouseHorizontalSensitivity();
 
-
 	UFUNCTION()
 	void ApplyMouseVerticalSensitivity();
+
+
+	UFUNCTION()
+	void ApplyInvertMouseY();
 #pragma endregion
 
 

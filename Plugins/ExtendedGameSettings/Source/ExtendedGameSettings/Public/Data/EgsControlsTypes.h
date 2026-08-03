@@ -14,4 +14,7 @@ struct FEgsControlsSettings
 
 	UPROPERTY(BlueprintReadWrite, Category = "Controls Settings")
 	float MouseVerticalSensitivity = 1.f;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Controls Settings")
+	bool bInvertMouseY = false;
 };

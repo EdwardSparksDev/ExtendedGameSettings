@@ -5,10 +5,8 @@
 #include "GeneralProjectSettings.h"
 
 
-DEFINE_LOG_CATEGORY(ExtendedGameSettings);
+DEFINE_LOG_CATEGORY(LogExtendedGameSettings);
 
-
-#define LOCTEXT_NAMESPACE "FExtendedGameSettingsModule"
 
 void FExtendedGameSettingsModule::StartupModule()
 {
@@ -38,7 +36,7 @@ void FExtendedGameSettingsModule::InitializeDisplayMode()
 {
 	if (!GEngine)
 	{
-		UE_LOG(ExtendedGameSettings, Error, TEXT("[ExtendedGameSettings] InitializeDisplayMode(): error with GEngine initialization!"));
+		UE_LOG(LogExtendedGameSettings, Error, TEXT("InitializeDisplayMode(): error with GEngine initialization!"));
 		return;
 	}
 
@@ -56,19 +54,19 @@ void FExtendedGameSettingsModule::InitializeDisplayMode()
 		UGeneralProjectSettings *ProjectSettings = GetMutableDefault<UGeneralProjectSettings>();
 		if (!ProjectSettings)
 		{
-			UE_LOG(ExtendedGameSettings, Error, TEXT("[ExtendedGameSettings] InitializeDisplayMode(): could not retrieve GeneralProjectSettings!"));
+			UE_LOG(LogExtendedGameSettings, Error, TEXT("InitializeDisplayMode(): could not retrieve GeneralProjectSettings!"));
 			return;
 		}
 
 		if (bAllowWindowResize)
 		{
 			ProjectSettings->bAllowWindowResize = false;
-			UE_LOG(ExtendedGameSettings, Log, TEXT("Forced bAllowWindowResize to false."));
+			UE_LOG(LogExtendedGameSettings, Log, TEXT("Forced bAllowWindowResize to false."));
 		}
 		if (bAllowMaximize)
 		{
 			ProjectSettings->bAllowMaximize = false;
-			UE_LOG(ExtendedGameSettings, Log, TEXT("Forced bAllowMaximize to false."));
+			UE_LOG(LogExtendedGameSettings, Log, TEXT("Forced bAllowMaximize to false."));
 		}
 
 		ProjectSettings->SaveConfig();
@@ -77,6 +75,4 @@ void FExtendedGameSettingsModule::InitializeDisplayMode()
 }
 #endif
 
-#undef LOCTEXT_NAMESPACE
-
-IMPLEMENT_MODULE(FExtendedGameSettingsModule, ExtendedGameSettings)
+IMPLEMENT_MODULE(FExtendedGameSettingsModule, LogExtendedGameSettings)
